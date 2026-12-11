@@ -1,10 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 type Role = "adopter" | "shelter";
 
-const animals = [
+const fallbackAnimals = [
   {
     name: "Oslo",
     meta: "Croisé berger · 4 ans",
@@ -99,7 +99,33 @@ function AdoptantView() {
   const [view, setView] = useState<"meetings" | "profile" | "heart" | "messages" | "adoption" | "detail" | "application" | "sponsor">("profile");
   const [filterOpen, setFilterOpen] = useState(false);
   const [applicationSent, setApplicationSent] = useState(false);
-  const animal = animals[selected];
+  const [animals, setAnimals] = useState(fallbackAnimals);
+
+  useEffect(() => {
+    const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001";
+    fetch(`${apiUrl}/api/animals?limit=24`)
+      .then((response) => {
+        if (!response.ok) throw new Error("API indisponible");
+        return response.json();
+      })
+      .then((rows: Array<Record<string, unknown>>) => {
+        if (!rows.length) return;
+        setAnimals(
+          rows.slice(0, 24).map((row, index) => ({
+            name: String(row.name ?? "Animal"),
+          meta: `${String(row.species ?? "Animal")} · ${String(row.age_text ?? "Âge à confirmer")}`,
+            place: String(row.shelter_name ?? "Association partenaire"),
+            match: [89, 87, 84, 82, 79, 76][index % 6],
+            image:
+              String(row.image_url ?? "") ||
+              fallbackAnimals[index % fallbackAnimals.length].image,
+          })),
+        );
+      })
+      .catch(() => undefined);
+  }, []);
+
+  const animal = animals[selected % animals.length];
 
   if (view === "profile") {
     return (

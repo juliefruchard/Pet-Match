@@ -11,3 +11,46 @@ generator client {
 datasource db {
   provider = "postgresql"
 }
+
+model Shelter {
+  id           String   @id @default(cuid())
+  externalId   String?  @unique
+  name         String
+  siret        String?  @unique
+  address      String?
+  postalCode   String?
+  city         String?
+  latitude     Float?
+  longitude    Float?
+  phone        String?
+  email        String?
+  website      String?
+  species      String[] @default([])
+  source       String
+  sourceUrl    String?
+  animals      Animal[]
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model Animal {
+  id           String   @id @default(cuid())
+  externalId   String   @unique
+  name         String
+  species      String
+  breed        String?
+  sex          String?
+  ageText      String?
+  ageMonths    Int?
+  city         String?
+  postalCode   String?
+  description  String?
+  imageUrl     String?
+  sourceUrl    String
+  source       String
+  status       String   @default("available")
+  shelterId    String?
+  shelter      Shelter? @relation(fields: [shelterId], references: [id])
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
