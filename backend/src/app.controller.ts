@@ -75,7 +75,7 @@ export class AppController {
       const result = await this.appService.login(body.email, body.password);
       response.cookie('petmatch_session', result.token, {
         httpOnly: true,
-        sameSite: 'lax',
+        sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
         secure: process.env.NODE_ENV === 'production',
         maxAge: 30 * 24 * 60 * 60 * 1000,
         path: '/',
