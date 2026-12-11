@@ -12,9 +12,9 @@ export async function POST(request: Request) {
   const name = String(body.name ?? "").trim();
   const email = String(body.email ?? "").trim().toLowerCase();
   const password = String(body.password ?? "");
-  const role = body.role;
+  const role = "adopter";
 
-  if (!name || !email.includes("@") || password.length < 8 || !["adopter", "shelter"].includes(role)) {
+  if (!name || !email.includes("@") || password.length < 8) {
     return NextResponse.json({ message: "Informations d'inscription invalides" }, { status: 400 });
   }
 

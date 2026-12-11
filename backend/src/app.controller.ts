@@ -56,7 +56,7 @@ export class AppController {
 
   @Post('api/auth/register')
   async register(
-    @Body() body: { name: string; email: string; password: string; role: 'adopter' | 'shelter' },
+    @Body() body: { name: string; email: string; password: string },
   ) {
     try {
       const user = await this.appService.register(body);
@@ -68,11 +68,11 @@ export class AppController {
 
   @Post('api/auth/login')
   async login(
-    @Body() body: { email: string; password: string },
+    @Body() body: { email: string; password: string; role?: 'adopter' | 'shelter' },
     @Res({ passthrough: true }) response: Response,
   ) {
     try {
-      const result = await this.appService.login(body.email, body.password);
+      const result = await this.appService.login(body.email, body.password, body.role);
       response.cookie('petmatch_session', result.token, {
         httpOnly: true,
         sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',

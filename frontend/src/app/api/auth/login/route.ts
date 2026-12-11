@@ -11,12 +11,16 @@ export async function POST(request: Request) {
   const body = await request.json();
   const email = String(body.email ?? "").trim().toLowerCase();
   const password = String(body.password ?? "");
+  const expectedRole = body.role ? String(body.role) : null;
   const sql = neon(process.env.DATABASE_URL);
   const users = await sql`SELECT * FROM users WHERE email=${email} LIMIT 1`;
   const user = users[0];
 
   if (!user) {
     return NextResponse.json({ message: "Identifiants incorrects" }, { status: 401 });
+  }
+  if (expectedRole && user.role !== expectedRole) {
+    return NextResponse.json({ message: "Cet accès ne correspond pas à votre profil" }, { status: 403 });
   }
 
   const [algorithm, salt, storedHash] = String(user.password_hash).split("$");
@@ -48,7 +52,7 @@ export async function POST(request: Request) {
   });
   response.cookies.set("petmatch_session", token, {
     httpOnly: true,
-    secure: true,
+    secure: process.env.NODE_ENV === "production",
     sameSite: "lax",
     maxAge: 30 * 24 * 60 * 60,
     path: "/",
