@@ -10,26 +10,79 @@ const fallbackAnimals = [
     meta: "Croisé berger · 4 ans",
     place: "Refuge Les Pattes ouvertes",
     match: 89,
-    image:
-      "https://images.unsplash.com/photo-1558788353-f76d92427f16?auto=format&fit=crop&w=900&q=85",
+    species: "Chien",
   },
   {
     name: "Pistache",
     meta: "Lapine · 2 ans",
     place: "Les Petites Oreilles",
     match: 87,
-    image:
-      "https://images.unsplash.com/photo-1585110396000-c9ffd4e4b308?auto=format&fit=crop&w=900&q=85",
+    species: "Lapin",
   },
   {
     name: "Minette",
     meta: "Chat européen · 11 ans",
     place: "Les Moustaches",
     match: 84,
-    image:
-      "https://images.unsplash.com/photo-1574158622682-e40e69881006?auto=format&fit=crop&w=900&q=85",
+    species: "Chat",
   },
 ];
+
+function AnimalIllustration({ species, size = "large" }: { species: string; size?: "large" | "small" }) {
+  const normalized = species.toLowerCase();
+  const rabbit = normalized.includes("lapin") || normalized.includes("rongeur") || normalized.includes("cobaye");
+  const cat = normalized.includes("chat");
+
+  return (
+    <div className={`animal-illustration ${size}`} role="img" aria-label={`Illustration de ${normalized}`}>
+      <svg viewBox="0 0 420 300" fill="none" stroke="#171717" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        {rabbit ? (
+          <>
+            <ellipse cx="212" cy="196" rx="112" ry="74" fill="#FFF8EF" />
+            <ellipse cx="212" cy="196" rx="112" ry="74" />
+            <ellipse cx="188" cy="125" rx="21" ry="70" transform="rotate(-12 188 125)" fill="#FFF8EF" />
+            <ellipse cx="188" cy="125" rx="21" ry="70" transform="rotate(-12 188 125)" />
+            <ellipse cx="240" cy="124" rx="21" ry="70" transform="rotate(12 240 124)" fill="#FFF8EF" />
+            <ellipse cx="240" cy="124" rx="21" ry="70" transform="rotate(12 240 124)" />
+            <circle cx="214" cy="181" r="74" fill="#FFF8EF" />
+            <circle cx="214" cy="181" r="74" />
+            <circle cx="188" cy="174" r="4" fill="#171717" stroke="none" />
+            <circle cx="240" cy="174" r="4" fill="#171717" stroke="none" />
+            <path d="M205 195c6 6 12 6 18 0M214 195l-7 8h14l-7-8Z" />
+            <path d="M168 191h-44M168 203h-35M260 191h44M260 203h35" strokeWidth="4" />
+          </>
+        ) : cat ? (
+          <>
+            <ellipse cx="210" cy="204" rx="108" ry="62" fill="#FFF8EF" />
+            <ellipse cx="210" cy="204" rx="108" ry="62" />
+            <path d="M158 177c-19-7-32-25-34-46l41 23M262 177c19-7 32-25 34-46l-41 23" fill="#FFF8EF" />
+            <path d="M158 177c-19-7-32-25-34-46l41 23M262 177c19-7 32-25 34-46l-41 23" />
+            <circle cx="210" cy="176" r="72" fill="#FFF8EF" />
+            <circle cx="210" cy="176" r="72" />
+            <path d="M183 168h2M237 168h2" strokeWidth="11" />
+            <path d="M202 188c5 5 11 5 16 0M210 188l-8 9h16l-8-9Z" />
+            <path d="M162 192h-52M164 204h-45M258 192h52M256 204h45" strokeWidth="4" />
+            <path d="M282 239c32 1 53 20 48 39-5 17-29 16-35-1" />
+          </>
+        ) : (
+          <>
+            <ellipse cx="210" cy="210" rx="118" ry="68" fill="#FFF8EF" />
+            <ellipse cx="210" cy="210" rx="118" ry="68" />
+            <path d="M126 184c-11-24-8-53 8-69 17-17 46-17 65 1 15-12 38-12 53 1 21-9 43-1 52 20 8 20 1 46-10 64" fill="#FFF8EF" />
+            <path d="M126 184c-11-24-8-53 8-69 17-17 46-17 65 1 15-12 38-12 53 1 21-9 43-1 52 20 8 20 1 46-10 64" />
+            <ellipse cx="210" cy="166" rx="74" ry="59" fill="#FFF8EF" />
+            <ellipse cx="210" cy="166" rx="74" ry="59" />
+            <path d="M183 160h2M237 160h2" strokeWidth="11" />
+            <ellipse cx="210" cy="181" rx="9" ry="7" fill="#171717" stroke="none" />
+            <path d="M210 188c-7 8-15 10-24 8M210 188c7 8 15 10 24 8" strokeWidth="4" />
+            <path d="M158 260v20M184 260v20M236 260v20M262 260v20" />
+            <path d="M122 202c-30 5-44 26-40 44 4 17 24 21 34 6" />
+          </>
+        )}
+      </svg>
+    </div>
+  );
+}
 
 function PawMark({ size = 34 }: { size?: number }) {
   return (
@@ -116,9 +169,7 @@ function AdoptantView() {
           meta: `${String(row.species ?? "Animal")} · ${String(row.age_text ?? "Âge à confirmer")}`,
             place: String(row.shelter_name ?? "Association partenaire"),
             match: [89, 87, 84, 82, 79, 76][index % 6],
-            image:
-              String(row.image_url ?? "") ||
-              fallbackAnimals[index % fallbackAnimals.length].image,
+            species: String(row.species ?? "Chien"),
           })),
         );
       })
@@ -151,7 +202,7 @@ function AdoptantView() {
       <div className="flow-shell detail-shell">
         <header className="flow-header"><button onClick={() => setView("meetings")} aria-label="Retour">‹</button><h1>{animal.name}</h1><button className="share-button" aria-label="Partager">↗</button></header>
         <main className="animal-detail">
-          <div className="detail-photo" style={{ backgroundImage: `url("${animal.image}")` }}><span>89 % compatible</span></div>
+          <div className="detail-photo"><AnimalIllustration species={animal.species} /><span>89 % compatible</span></div>
           <section className="detail-copy"><p className="eyebrow">Je suis {animal.name}</p><h2>J’aime explorer, renifler et apprendre.</h2><p>Les changements brusques m’inquiètent. Les routines m’aident à prendre confiance. Un appartement peut me convenir si mes sorties sont assurées.</p></section>
           <section className="need-comparison">
             <p className="eyebrow">Notre rythme</p>
@@ -178,7 +229,7 @@ function AdoptantView() {
             <section className="sent-state"><div className="sent-mark"><Icon name="heart" size={34} /></div><h2>Votre demande a été envoyée</h2><p>Le refuge pourra prendre rendez-vous pour une première rencontre.</p><strong>Prochaine étape · La réponse de Sophie</strong><button className="primary-full" onClick={() => setView("messages")}>Voir ma candidature</button></section>
           ) : (
             <>
-              <section className="application-animal"><div style={{ backgroundImage: `url("${animal.image}")` }} /><div><span>Demande pour</span><strong>{animal.name}</strong><small>{animal.place}</small></div></section>
+              <section className="application-animal"><AnimalIllustration species={animal.species} size="small" /><div><span>Demande pour</span><strong>{animal.name}</strong><small>{animal.place}</small></div></section>
               <label className="message-field"><span>Votre message au refuge</span><textarea defaultValue="Je télétravaille deux jours par semaine et connais un voisin qui peut aider aux promenades les jours où je suis absente." /></label>
               <section className="shared-balance"><span>Informations partagées</span><strong>Bilan de vie · 30 min / jour · 6 h d’absence</strong></section>
               <p className="application-disclaimer">Une demande ouvre un échange. Elle ne réserve pas l’animal.</p>
@@ -196,10 +247,10 @@ function AdoptantView() {
       <div className="flow-shell">
         <header className="flow-header simple"><h1>{titles[view]}</h1></header>
         <main className="simple-flow">
-          {view === "heart" && <button className="saved-row" onClick={() => setView("detail")}><div style={{ backgroundImage: `url("${animals[0].image}")` }} /><div><strong>Oslo</strong><span>89 % compatible</span></div><b>›</b></button>}
+          {view === "heart" && <button className="saved-row" onClick={() => setView("detail")}><AnimalIllustration species={animals[0].species} size="small" /><div><strong>{animals[0].name}</strong><span>89 % compatible</span></div><b>›</b></button>}
           {view === "messages" && <button className="saved-row" onClick={() => setView("messages")}><div className="conversation-avatar">SO</div><div><strong>Sophie · Les Pattes ouvertes</strong><span>Comment le relais pourrait-il fonctionner ?</span></div><b>›</b></button>}
           {view === "adoption" && <section className="adoption-timeline"><p>Suivi post-adoption</p><h2>Oslo prend ses marques</h2>{["J+3 · Premiers jours", "J+21 · Les routines", "J+90 · Bilan"].map((step, i) => <div className={i === 0 ? "done" : ""} key={step}><span>{i + 1}</span><strong>{step}</strong></div>)}</section>}
-          {view === "sponsor" && <button className="saved-row" onClick={() => setView("meetings")}><div style={{ backgroundImage: "url('https://images.unsplash.com/photo-1537151608828-ea2b11777ee8?auto=format&fit=crop&w=300&q=80')" }} /><div><strong>Kalou</strong><span>Guadeloupe · Ti Chien Solidarité</span></div><b>›</b></button>}
+          {view === "sponsor" && <button className="saved-row" onClick={() => setView("meetings")}><AnimalIllustration species="Chien" size="small" /><div><strong>Kalou</strong><span>Guadeloupe · Ti Chien Solidarité</span></div><b>›</b></button>}
         </main>
         <AdoptantNav view={view} setView={setView} />
       </div>
@@ -226,10 +277,8 @@ function AdoptantView() {
         </div>
 
         <article className="animal-card">
-          <div
-            className="animal-photo"
-            style={{ backgroundImage: `url("${animal.image}")` }}
-          >
+          <div className="animal-photo">
+            <AnimalIllustration species={animal.species} />
             <div className="photo-badges">
               {selected === 0 && <span>Longtemps en attente</span>}
               {selected === 1 && <span>À adopter en binôme</span>}
