@@ -106,6 +106,33 @@ button {
   gap: 14px;
 }
 
+.install-app-button {
+  min-height: 48px;
+  margin-top: 14px;
+  border: 1px solid rgba(62, 44, 35, 0.12);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.86);
+  color: var(--truffle);
+  padding: 0 18px;
+  font-size: 12px;
+  font-weight: 900;
+}
+
+.install-app-button:disabled {
+  cursor: default;
+  color: #806d61;
+  opacity: 0.72;
+}
+
+.auth-error {
+  border-radius: 10px;
+  background: #f9e9df;
+  color: #8f3f24;
+  padding: 9px 11px;
+  font-size: 11px;
+  font-weight: 800;
+}
+
 .entry-card {
   min-height: 190px;
   border: 1px solid rgba(62, 44, 35, 0.08);

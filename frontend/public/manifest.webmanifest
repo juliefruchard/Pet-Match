@@ -1,0 +1,27 @@
+{
+  "name": "Pet'Match",
+  "short_name": "Pet'Match",
+  "description": "Trouver la bonne famille, pas juste une famille.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#FFF8EF",
+  "theme_color": "#B4532F",
+  "orientation": "any",
+  "categories": ["lifestyle", "social"],
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Rencontres",
+      "short_name": "Rencontres",
+      "url": "/",
+      "description": "Découvrir des adoptés compatibles"
+    }
+  ]
+}

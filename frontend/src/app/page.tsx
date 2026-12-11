@@ -6,6 +6,7 @@ type Role = "adopter" | "shelter";
 
 const fallbackAnimals = [
   {
+    id: "demo-oslo",
     name: "Oslo",
     meta: "Croisé berger · 4 ans",
     place: "Refuge Les Pattes ouvertes",
@@ -13,6 +14,7 @@ const fallbackAnimals = [
     species: "Chien",
   },
   {
+    id: "demo-pistache",
     name: "Pistache",
     meta: "Lapine · 2 ans",
     place: "Les Petites Oreilles",
@@ -20,6 +22,7 @@ const fallbackAnimals = [
     species: "Lapin",
   },
   {
+    id: "demo-minette",
     name: "Minette",
     meta: "Chat européen · 11 ans",
     place: "Les Moustaches",
@@ -153,6 +156,54 @@ function AdoptantView() {
   const [filterOpen, setFilterOpen] = useState(false);
   const [applicationSent, setApplicationSent] = useState(false);
   const [animals, setAnimals] = useState(fallbackAnimals);
+  const [authenticated, setAuthenticated] = useState(false);
+  const [authMode, setAuthMode] = useState<"login" | "register">("register");
+  const [authName, setAuthName] = useState("");
+  const [authEmail, setAuthEmail] = useState("");
+  const [authPassword, setAuthPassword] = useState("");
+  const [authError, setAuthError] = useState("");
+
+  async function submitAdopterAuth() {
+    setAuthError("");
+    const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001";
+    const body = authMode === "register"
+      ? { name: authName, email: authEmail, password: authPassword, role: "adopter" }
+      : { email: authEmail, password: authPassword };
+    const response = await fetch(
+      `${apiUrl}/api/auth/${authMode}`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify(body),
+      },
+    );
+    if (!response.ok) {
+      const payload = await response.json().catch(() => ({}));
+      setAuthError(payload.message ?? "Connexion impossible");
+      return;
+    }
+    setAuthenticated(true);
+  }
+
+  async function submitApplication() {
+    const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001";
+    if (animal.id.startsWith("api-") || animal.id.startsWith("demo-")) {
+      setApplicationSent(true);
+      return;
+    }
+    await fetch(`${apiUrl}/api/applications`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      credentials: "include",
+      body: JSON.stringify({
+        animalId: animal.id,
+        compatibilityScore: animal.match,
+        message: "Je souhaite rencontrer cet animal.",
+      }),
+    }).catch(() => undefined);
+    setApplicationSent(true);
+  }
 
   useEffect(() => {
     const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001";
@@ -165,6 +216,7 @@ function AdoptantView() {
         if (!rows.length) return;
         setAnimals(
           rows.slice(0, 24).map((row, index) => ({
+            id: String(row.id ?? `api-${index}`),
             name: String(row.name ?? "Animal"),
           meta: `${String(row.species ?? "Animal")} · ${String(row.age_text ?? "Âge à confirmer")}`,
             place: String(row.shelter_name ?? "Association partenaire"),
@@ -177,6 +229,32 @@ function AdoptantView() {
   }, []);
 
   const animal = animals[selected % animals.length];
+
+  if (!authenticated) {
+    return (
+      <div className="login-shell adopter-login">
+        <section className="login-brand">
+          <PawMark size={54} />
+          <span>Pet&apos;Match</span>
+          <p>Partez d’un quotidien réel pour rencontrer les animaux qui peuvent vraiment vous convenir.</p>
+        </section>
+        <main className="login-card">
+          <p className="eyebrow">Espace adoptant</p>
+          <h1>{authMode === "register" ? "Créer mon profil" : "Me connecter"}</h1>
+          {authMode === "register" && (
+            <label><span>Prénom</span><input value={authName} onChange={(event) => setAuthName(event.target.value)} placeholder="Camille" /></label>
+          )}
+          <label><span>Adresse e-mail</span><input type="email" value={authEmail} onChange={(event) => setAuthEmail(event.target.value)} placeholder="camille@example.fr" /></label>
+          <label><span>Mot de passe</span><input type="password" value={authPassword} onChange={(event) => setAuthPassword(event.target.value)} placeholder="8 caractères minimum" /></label>
+          {authError && <p className="auth-error">{authError}</p>}
+          <button className="primary-full" onClick={submitAdopterAuth}>{authMode === "register" ? "Créer mon compte" : "Me connecter"}</button>
+          <button className="text-full" onClick={() => setAuthMode(authMode === "register" ? "login" : "register")}>
+            {authMode === "register" ? "J’ai déjà un compte" : "Créer un compte"}
+          </button>
+        </main>
+      </div>
+    );
+  }
 
   if (view === "profile") {
     return (
@@ -233,7 +311,7 @@ function AdoptantView() {
               <label className="message-field"><span>Votre message au refuge</span><textarea defaultValue="Je télétravaille deux jours par semaine et connais un voisin qui peut aider aux promenades les jours où je suis absente." /></label>
               <section className="shared-balance"><span>Informations partagées</span><strong>Bilan de vie · 30 min / jour · 6 h d’absence</strong></section>
               <p className="application-disclaimer">Une demande ouvre un échange. Elle ne réserve pas l’animal.</p>
-              <button className="primary-full" onClick={() => setApplicationSent(true)}>Envoyer ma demande</button>
+              <button className="primary-full" onClick={submitApplication}>Envoyer ma demande</button>
             </>
           )}
         </main>
@@ -372,6 +450,26 @@ function AdoptantNav({
 function RefugeView() {
   const [refugeView, setRefugeView] = useState<"dashboard" | "applications" | "agenda" | "animals" | "followup" | "conversation">("dashboard");
   const [loggedIn, setLoggedIn] = useState(false);
+  const [shelterEmail, setShelterEmail] = useState("");
+  const [shelterPassword, setShelterPassword] = useState("");
+  const [shelterAuthError, setShelterAuthError] = useState("");
+
+  async function loginShelter() {
+    setShelterAuthError("");
+    const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001";
+    const response = await fetch(`${apiUrl}/api/auth/login`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      credentials: "include",
+      body: JSON.stringify({ email: shelterEmail, password: shelterPassword }),
+    });
+    if (!response.ok) {
+      const payload = await response.json().catch(() => ({}));
+      setShelterAuthError(payload.message ?? "Connexion refuge impossible");
+      return;
+    }
+    setLoggedIn(true);
+  }
 
   if (!loggedIn) {
     return (
@@ -385,10 +483,10 @@ function RefugeView() {
           <p className="eyebrow">Espace refuge</p>
           <h1>Bienvenue, Sandrine</h1>
           <p>Connectez-vous pour gérer vos animaux et leurs candidatures.</p>
-          <label><span>Adresse e-mail</span><input type="email" defaultValue="sandrine@refuge-des-tilleuls.fr" /></label>
-          <label><span>Mot de passe</span><input type="password" defaultValue="petmatch2027" /></label>
-          <button className="primary-full" onClick={() => setLoggedIn(true)}>Accéder au tableau de bord</button>
-          <button className="text-full">Lien magique par e-mail</button>
+          <label><span>Adresse e-mail</span><input type="email" value={shelterEmail} onChange={(event) => setShelterEmail(event.target.value)} placeholder="sandrine@refuge.fr" /></label>
+          <label><span>Mot de passe</span><input type="password" value={shelterPassword} onChange={(event) => setShelterPassword(event.target.value)} placeholder="8 caractères minimum" /></label>
+          {shelterAuthError && <p className="auth-error">{shelterAuthError}</p>}
+          <button className="primary-full" onClick={loginShelter}>Accéder au tableau de bord</button>
         </main>
       </div>
     );
@@ -495,6 +593,25 @@ function RefugeView() {
 
 export default function Home() {
   const [role, setRole] = useState<Role | null>(null);
+  const [installPrompt, setInstallPrompt] = useState<
+    (Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: "accepted" | "dismissed" }> }) | null
+  >(null);
+
+  useEffect(() => {
+    const handleInstallPrompt = (event: Event) => {
+      event.preventDefault();
+      setInstallPrompt(event as Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: "accepted" | "dismissed" }> });
+    };
+    window.addEventListener("beforeinstallprompt", handleInstallPrompt);
+    return () => window.removeEventListener("beforeinstallprompt", handleInstallPrompt);
+  }, []);
+
+  async function installApplication() {
+    if (!installPrompt) return;
+    await installPrompt.prompt();
+    await installPrompt.userChoice;
+    setInstallPrompt(null);
+  }
 
   if (role === "adopter") return <AdoptantView />;
   if (role === "shelter") return <RefugeView />;
@@ -510,6 +627,9 @@ export default function Home() {
           <button className="entry-card adopter-entry" onClick={() => setRole("adopter")}><span className="entry-icon"><Icon name="heart" size={28} /></span><div><strong>Je suis adoptant</strong><p>Présentez-moi votre mode de vie et trouvez des animaux compatibles.</p></div><b>›</b></button>
           <button className="entry-card shelter-entry" onClick={() => setRole("shelter")}><span className="entry-icon"><Icon name="grid" size={28} /></span><div><strong>Je suis un refuge</strong><p>Gérez vos fiches, vos candidatures et les suivis post-adoption.</p></div><b>›</b></button>
         </div>
+        <button className="install-app-button" onClick={installApplication} disabled={!installPrompt}>
+          {installPrompt ? "Télécharger l’application" : "Application installable sur cet appareil"}
+        </button>
       </section>
     </main>
   );

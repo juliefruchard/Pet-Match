@@ -45,6 +45,28 @@ export class DatabaseService implements OnModuleDestroy, OnModuleInit {
     `);
 
     await this.pool.query(`
+      CREATE TABLE IF NOT EXISTS users (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        email TEXT UNIQUE NOT NULL,
+        password_hash TEXT NOT NULL,
+        role TEXT NOT NULL CHECK (role IN ('adopter', 'shelter')),
+        shelter_id TEXT REFERENCES shelters(id),
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      );
+    `);
+
+    await this.pool.query(`
+      CREATE TABLE IF NOT EXISTS sessions (
+        token_hash TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        expires_at TIMESTAMPTZ NOT NULL,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      );
+    `);
+
+    await this.pool.query(`
       CREATE TABLE IF NOT EXISTS animals (
         id TEXT PRIMARY KEY,
         external_id TEXT UNIQUE NOT NULL,
@@ -65,6 +87,32 @@ export class DatabaseService implements OnModuleDestroy, OnModuleInit {
         created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
         updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
       );
+    `);
+
+    await this.pool.query(`
+      CREATE TABLE IF NOT EXISTS application_dossiers (
+        id TEXT PRIMARY KEY,
+        adopter_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        animal_id TEXT NOT NULL REFERENCES animals(id) ON DELETE CASCADE,
+        shelter_id TEXT REFERENCES shelters(id),
+        status TEXT NOT NULL DEFAULT 'received'
+          CHECK (status IN ('received','complete','interview','visit','validated','refused','withdrawn')),
+        compatibility_score INTEGER CHECK (compatibility_score BETWEEN 0 AND 100),
+        message TEXT,
+        internal_note TEXT,
+        meeting_at TIMESTAMPTZ,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      );
+    `);
+
+    await this.pool.query(`
+      CREATE INDEX IF NOT EXISTS application_dossiers_adopter_idx
+      ON application_dossiers(adopter_id);
+      CREATE INDEX IF NOT EXISTS application_dossiers_shelter_idx
+      ON application_dossiers(shelter_id);
+      CREATE INDEX IF NOT EXISTS application_dossiers_status_idx
+      ON application_dossiers(status);
     `);
   }
 }

@@ -29,6 +29,7 @@ model Shelter {
   source       String
   sourceUrl    String?
   animals      Animal[]
+  users        User[]
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 }
@@ -53,4 +54,41 @@ model Animal {
   shelter      Shelter? @relation(fields: [shelterId], references: [id])
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
+}
+
+model User {
+  id           String   @id @default(cuid())
+  name         String
+  email        String   @unique
+  passwordHash String
+  role         String
+  shelterId    String?
+  shelter      Shelter? @relation(fields: [shelterId], references: [id])
+  sessions     Session[]
+  dossiers     ApplicationDossier[]
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model Session {
+  tokenHash String   @id
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+}
+
+model ApplicationDossier {
+  id                 String   @id @default(cuid())
+  adopterId          String
+  adopter            User     @relation(fields: [adopterId], references: [id], onDelete: Cascade)
+  animalId           String
+  shelterId          String?
+  status             String   @default("received")
+  compatibilityScore Int?
+  message            String?
+  internalNote       String?
+  meetingAt          DateTime?
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
 }
