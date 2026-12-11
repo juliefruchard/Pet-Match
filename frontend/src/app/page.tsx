@@ -1,69 +1,411 @@
-import Image from "next/image";
+"use client";
+
+import { useState } from "react";
+
+type Role = "adopter" | "shelter";
+
+const animals = [
+  {
+    name: "Oslo",
+    meta: "Croisé berger · 4 ans",
+    place: "Refuge Les Pattes ouvertes",
+    match: 89,
+    image:
+      "https://images.unsplash.com/photo-1558788353-f76d92427f16?auto=format&fit=crop&w=900&q=85",
+  },
+  {
+    name: "Pistache",
+    meta: "Lapine · 2 ans",
+    place: "Les Petites Oreilles",
+    match: 87,
+    image:
+      "https://images.unsplash.com/photo-1585110396000-c9ffd4e4b308?auto=format&fit=crop&w=900&q=85",
+  },
+  {
+    name: "Minette",
+    meta: "Chat européen · 11 ans",
+    place: "Les Moustaches",
+    match: 84,
+    image:
+      "https://images.unsplash.com/photo-1574158622682-e40e69881006?auto=format&fit=crop&w=900&q=85",
+  },
+];
+
+function PawMark({ size = 34 }: { size?: number }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 64 64"
+      fill="none"
+      aria-hidden="true"
+    >
+      <path
+        d="M32 58c-13 0-20-7-20-16 0-8 8-13 20-13s20 5 20 13c0 9-7 16-20 16Z"
+        fill="#B4532F"
+      />
+      <ellipse cx="15" cy="20" rx="7" ry="9" fill="#B4532F" />
+      <ellipse cx="49" cy="20" rx="7" ry="9" fill="#B4532F" />
+      <ellipse cx="27" cy="11" rx="7" ry="9" fill="#B4532F" />
+      <ellipse cx="38" cy="11" rx="7" ry="9" fill="#B4532F" />
+      <path
+        d="M32 49c-5-4-8-7-8-11 0-4 3-7 8-3 5-4 8-1 8 3 0 4-3 7-8 11Z"
+        fill="#FFF8EF"
+      />
+    </svg>
+  );
+}
+
+function Icon({
+  name,
+  size = 20,
+}: {
+  name: "heart" | "compass" | "message" | "paw" | "profile" | "grid" | "home" | "users" | "calendar" | "hand" | "search";
+  size?: number;
+}) {
+  const paths: Record<typeof name, React.ReactNode> = {
+    heart: <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78a5.5 5.5 0 0 0 1.06-8.84Z" />,
+    compass: <><circle cx="12" cy="12" r="9" /><path d="m16 8-2.5 5.5L8 16l2.5-5.5L16 8Z" /></>,
+    message: <><path d="M21 15a4 4 0 0 1-4 4H8l-5 3V7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4Z" /><path d="M8 9h8M8 13h5" /></>,
+    paw: <><path d="M11 7.5c0 1.38-1.12 2.5-2.5 2.5S6 8.88 6 7.5 7.12 5 8.5 5 11 6.12 11 7.5ZM18 7.5c0 1.38-1.12 2.5-2.5 2.5S13 8.88 13 7.5 14.12 5 15.5 5 18 6.12 18 7.5Z" /><path d="M12 10c-4 0-7 3-7 7 0 2.2 1.8 4 4 4 1.3 0 2.1-.8 3-.8s1.7.8 3 .8c2.2 0 4-1.8 4-4 0-4-3-7-7-7Z" /></>,
+    profile: <><circle cx="12" cy="8" r="4" /><path d="M4 21a8 8 0 0 1 16 0" /></>,
+    grid: <><rect x="3" y="3" width="7" height="7" rx="1" /><rect x="14" y="3" width="7" height="7" rx="1" /><rect x="3" y="14" width="7" height="7" rx="1" /><rect x="14" y="14" width="7" height="7" rx="1" /></>,
+    home: <><path d="m3 11 9-8 9 8" /><path d="M5 10v10h14V10M9 20v-6h6v6" /></>,
+    users: <><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" /></>,
+    calendar: <><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M16 3v4M8 3v4M3 10h18" /></>,
+    hand: <><path d="M18 11V6a2 2 0 0 0-4 0v5M14 10V4a2 2 0 0 0-4 0v7M10 11V6a2 2 0 0 0-4 0v8" /><path d="M6 14c-2-1-4 1-3 3l4 4h8a5 5 0 0 0 5-5v-3a2 2 0 0 0-4 0v1" /></>,
+    search: <><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" /></>,
+  };
+
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      {paths[name]}
+    </svg>
+  );
+}
+
+function AdoptantView() {
+  const [selected, setSelected] = useState(0);
+  const [view, setView] = useState<"meetings" | "profile" | "heart" | "messages" | "adoption" | "detail" | "application" | "sponsor">("meetings");
+  const [filterOpen, setFilterOpen] = useState(false);
+  const [applicationSent, setApplicationSent] = useState(false);
+  const animal = animals[selected];
+
+  if (view === "profile") {
+    return (
+      <div className="flow-shell">
+        <header className="flow-header"><button onClick={() => setView("meetings")} aria-label="Retour">‹</button><h1>Mon bilan de vie</h1><span>Corrigible</span></header>
+        <main className="profile-flow">
+          <section className="welcome-card"><PawMark size={44} /><div><p>Les bases sont posées</p><h2>Votre quotidien réel</h2></div></section>
+          <div className="life-form">
+            <label><span>Temps disponible pour les sorties</span><strong>30 min / jour</strong><input type="range" min="0" max="180" defaultValue="30" /></label>
+            <label><span>Absence en semaine</span><strong>6 h / jour</strong><input type="range" min="0" max="12" defaultValue="6" /></label>
+            <label><span>Logement</span><strong>Appartement</strong><div className="option-row"><button className="selected">Appartement</button><button>Maison</button></div></label>
+            <label><span>Expérience avec les chiens</span><strong>Déjà adopté</strong><div className="option-row"><button>Débutante</button><button className="selected">Déjà adopté</button></div></label>
+          </div>
+          <button className="primary-full" onClick={() => setView("meetings")}>Mettre à jour mon bilan</button>
+        </main>
+        <AdoptantNav view={view} setView={setView} />
+      </div>
+    );
+  }
+
+  if (view === "detail") {
+    return (
+      <div className="flow-shell detail-shell">
+        <header className="flow-header"><button onClick={() => setView("meetings")} aria-label="Retour">‹</button><h1>{animal.name}</h1><button className="share-button" aria-label="Partager">↗</button></header>
+        <main className="animal-detail">
+          <div className="detail-photo" style={{ backgroundImage: `url("${animal.image}")` }}><span>89 % compatible</span></div>
+          <section className="detail-copy"><p className="eyebrow">Je suis {animal.name}</p><h2>J’aime explorer, renifler et apprendre.</h2><p>Les changements brusques m’inquiètent. Les routines m’aident à prendre confiance. Un appartement peut me convenir si mes sorties sont assurées.</p></section>
+          <section className="need-comparison">
+            <p className="eyebrow">Notre rythme</p>
+            <div className="comparison-row"><span>Vous pouvez sortir</span><strong>30 min <small>/ jour</small></strong></div>
+            <div className="comparison-track"><span style={{ width: "20%" }} /></div>
+            <div className="comparison-row need"><span>{animal.name} a besoin de</span><strong>1 h 30 <small>/ jour</small></strong></div>
+            <div className="comparison-track large"><span style={{ width: "100%" }} /></div>
+            <p className="need-note">Un extérieur sécurisé ne remplace pas les promenades.</p>
+          </section>
+          <section className="detail-needs"><div><span>Logement</span><strong>Appartement possible</strong></div><div><span>Solitude</span><strong>À construire</strong></div><div><span>Foyer</span><strong>Calme</strong></div></section>
+          <button className="primary-full" onClick={() => setView("application")}>Demander une rencontre</button>
+          <button className="text-full" onClick={() => setView("meetings")}>Pas pour moi aujourd’hui</button>
+        </main>
+      </div>
+    );
+  }
+
+  if (view === "application") {
+    return (
+      <div className="flow-shell">
+        <header className="flow-header"><button onClick={() => setView("detail")} aria-label="Retour">‹</button><h1>{applicationSent ? "Demande envoyée" : "Votre demande"}</h1><span /></header>
+        <main className="application-flow">
+          {applicationSent ? (
+            <section className="sent-state"><div className="sent-mark"><Icon name="heart" size={34} /></div><h2>Votre demande a été envoyée</h2><p>Le refuge pourra prendre rendez-vous pour une première rencontre.</p><strong>Prochaine étape · La réponse de Sophie</strong><button className="primary-full" onClick={() => setView("messages")}>Voir ma candidature</button></section>
+          ) : (
+            <>
+              <section className="application-animal"><div style={{ backgroundImage: `url("${animal.image}")` }} /><div><span>Demande pour</span><strong>{animal.name}</strong><small>{animal.place}</small></div></section>
+              <label className="message-field"><span>Votre message au refuge</span><textarea defaultValue="Je télétravaille deux jours par semaine et connais un voisin qui peut aider aux promenades les jours où je suis absente." /></label>
+              <section className="shared-balance"><span>Informations partagées</span><strong>Bilan de vie · 30 min / jour · 6 h d’absence</strong></section>
+              <p className="application-disclaimer">Une demande ouvre un échange. Elle ne réserve pas l’animal.</p>
+              <button className="primary-full" onClick={() => setApplicationSent(true)}>Envoyer ma demande</button>
+            </>
+          )}
+        </main>
+      </div>
+    );
+  }
+
+  if (view === "heart" || view === "messages" || view === "adoption" || view === "sponsor") {
+    const titles = { heart: "Mes coups de cœur", messages: "Mes conversations", adoption: "Mon adoption", sponsor: "Mes filleuls" };
+    return (
+      <div className="flow-shell">
+        <header className="flow-header simple"><h1>{titles[view]}</h1></header>
+        <main className="simple-flow">
+          {view === "heart" && <button className="saved-row" onClick={() => setView("detail")}><div style={{ backgroundImage: `url("${animals[0].image}")` }} /><div><strong>Oslo</strong><span>89 % compatible</span></div><b>›</b></button>}
+          {view === "messages" && <button className="saved-row" onClick={() => setView("messages")}><div className="conversation-avatar">SO</div><div><strong>Sophie · Les Pattes ouvertes</strong><span>Comment le relais pourrait-il fonctionner ?</span></div><b>›</b></button>}
+          {view === "adoption" && <section className="adoption-timeline"><p>Suivi post-adoption</p><h2>Oslo prend ses marques</h2>{["J+3 · Premiers jours", "J+21 · Les routines", "J+90 · Bilan"].map((step, i) => <div className={i === 0 ? "done" : ""} key={step}><span>{i + 1}</span><strong>{step}</strong></div>)}</section>}
+          {view === "sponsor" && <button className="saved-row" onClick={() => setView("meetings")}><div style={{ backgroundImage: "url('https://images.unsplash.com/photo-1537151608828-ea2b11777ee8?auto=format&fit=crop&w=300&q=80')" }} /><div><strong>Kalou</strong><span>Guadeloupe · Ti Chien Solidarité</span></div><b>›</b></button>}
+        </main>
+        <AdoptantNav view={view} setView={setView} />
+      </div>
+    );
+  }
+
+  return (
+    <div className="adoptant-shell">
+      <header className="adoptant-header">
+        <div className="brand">
+          <PawMark />
+          <span>Pet&apos;Match</span>
+        </div>
+        <button className="filter-button" aria-label="Ouvrir les filtres" onClick={() => setFilterOpen(true)}>
+          <Icon name="search" size={18} />
+          <span>Filtres</span>
+        </button>
+      </header>
+
+      <main className="meetings">
+        <div className="meeting-progress">
+          <span>Rencontres du jour</span>
+          <strong>6 sur 15</strong>
+        </div>
+
+        <article className="animal-card">
+          <div
+            className="animal-photo"
+            style={{ backgroundImage: `url("${animal.image}")` }}
+          >
+            <div className="photo-badges">
+              {selected === 0 && <span>Longtemps en attente</span>}
+              {selected === 1 && <span>À adopter en binôme</span>}
+              {selected === 2 && <span>Senior</span>}
+            </div>
+            <button className="photo-detail" aria-label={`Voir l'histoire de ${animal.name}`}>
+              Voir mon histoire
+            </button>
+          </div>
+
+          <div className="animal-content">
+            <div className="animal-heading">
+              <div>
+                <h1>{animal.name}</h1>
+                <p>{animal.meta}</p>
+              </div>
+              <div className="match-score" aria-label={`${animal.match} pour cent compatible`}>
+                <strong>{animal.match}%</strong>
+                <span>compatible</span>
+              </div>
+            </div>
+
+            <p className="animal-quote">
+              « J’ai besoin d’un foyer calme pour prendre confiance. »
+            </p>
+
+            <div className="criteria">
+              <span><b>1 h</b> rythme</span>
+              <span><b>Zen</b> logement</span>
+              <span><b>Calme</b> foyer</span>
+            </div>
+          </div>
+
+          <div className="card-actions">
+            <button
+              className="round-action pass"
+              aria-label="Pas pour moi aujourd'hui"
+              onClick={() => setSelected((selected + 1) % animals.length)}
+            >
+              <span>×</span>
+            </button>
+            <button className="round-action sponsor" aria-label="Parrainer cet animal">
+              <Icon name="hand" size={23} />
+            </button>
+            <button
+              className="round-action meet"
+              aria-label="Je veux rencontrer cet animal"
+              onClick={() => setView("application")}
+            >
+              <Icon name="heart" size={23} />
+            </button>
+          </div>
+        </article>
+      </main>
+
+      <AdoptantNav view="meetings" setView={setView} />
+      {filterOpen && <div className="modal-backdrop" onClick={() => setFilterOpen(false)}><section className="filter-sheet" onClick={(event) => event.stopPropagation()}><header><h2>Affiner les rencontres</h2><button onClick={() => setFilterOpen(false)}>×</button></header><div className="filter-options"><button>Chiens</button><button>Chats</button><button>NAC</button><button className="selected">Tous les animaux</button></div><label><span>Espèce</span></label><label><span>Distance maximum</span><strong>50 km</strong></label><button className="primary-full" onClick={() => setFilterOpen(false)}>Voir les rencontres</button></section></div>}
+      <button className="detail-access" onClick={() => setView("detail")}>Voir le détail</button>
+    </div>
+  );
+}
+
+function AdoptantNav({
+  view,
+  setView,
+}: {
+  view: string;
+  setView: (
+    view:
+      | "meetings"
+      | "profile"
+      | "heart"
+      | "messages"
+      | "adoption"
+      | "detail"
+      | "application"
+      | "sponsor",
+  ) => void;
+}) {
+  return (
+    <nav className="adopter-nav" aria-label="Navigation adoptant">
+      <button className={view === "meetings" ? "active" : ""} onClick={() => setView("meetings")}><Icon name="compass" /><span>Rencontres</span></button>
+      <button className={view === "heart" ? "active" : ""} onClick={() => setView("heart")}><Icon name="heart" /><span>Coups de cœur</span></button>
+      <button className={view === "messages" ? "active" : ""} onClick={() => setView("messages")}><Icon name="message" /><span>Messages</span></button>
+      <button className={view === "adoption" ? "active" : ""} onClick={() => setView("adoption")}><Icon name="paw" /><span>Mon adoption</span></button>
+      <button className={view === "profile" ? "active" : ""} onClick={() => setView("profile")}><Icon name="profile" /><span>Profil</span></button>
+    </nav>
+  );
+}
+
+function RefugeView() {
+  const [refugeView, setRefugeView] = useState<"dashboard" | "applications" | "agenda" | "animals" | "followup" | "conversation">("dashboard");
+
+  if (refugeView === "conversation") {
+    return (
+      <div className="refuge-conversation">
+        <header className="conversation-header"><button onClick={() => setRefugeView("applications")} aria-label="Retour">‹</button><div><span>Dossier adoptant</span><strong>Camille avec Oslo</strong></div><button aria-label="Informations">···</button></header>
+        <main className="conversation-layout">
+          <aside className="conversation-profile"><div className="avatar large">CM</div><h2>Camille M.</h2><p>Appartement · 30 min / jour · 6 h d’absence</p><dl><div><dt>Expérience</dt><dd>Déjà adopté</dd></div><div><dt>Foyer</dt><dd>Calme, seule</dd></div><div><dt>Statut</dt><dd>Demande reçue</dd></div></dl></aside>
+          <section className="chat-panel"><div className="chat-messages"><article className="message theirs"><span>Camille</span><p>Je télétravaille deux jours par semaine et connais un voisin qui peut aider aux promenades.</p></article><article className="message ours"><span>Sophie</span><p>Comment ce relais fonctionnerait-il les jours où vous êtes absente ?</p></article></div><div className="chat-actions"><button>Demander des précisions</button><button>Proposer une balade</button></div><form className="chat-input" onSubmit={(event) => event.preventDefault()}><input aria-label="Message" placeholder="Écrire à Camille…" /><button type="submit">Envoyer</button></form></section>
+        </main>
+      </div>
+    );
+  }
+
+  return (
+    <div className="refuge-shell">
+      <aside className="refuge-sidebar">
+        <div className="brand refuge-brand">
+          <PawMark size={32} />
+          <span>Pet&apos;Match</span>
+        </div>
+        <nav aria-label="Navigation refuge">
+          <button className={refugeView === "dashboard" ? "active" : ""} onClick={() => setRefugeView("dashboard")}><Icon name="grid" /><span>Tableau de bord</span></button>
+          <button className={refugeView === "animals" ? "active" : ""} onClick={() => setRefugeView("dashboard")}><Icon name="paw" /><span>Animaux</span></button>
+          <button className={refugeView === "applications" ? "active" : ""} onClick={() => setRefugeView("applications")}><Icon name="users" /><span>Candidatures</span><b>12</b></button>
+          <button className={refugeView === "agenda" ? "active" : ""} onClick={() => setRefugeView("dashboard")}><Icon name="calendar" /><span>Agenda</span></button>
+          <button><Icon name="home" /><span>Familles d&apos;accueil</span></button>
+          <button className={refugeView === "followup" ? "active" : ""} onClick={() => setRefugeView("dashboard")}><Icon name="hand" /><span>Suivi post-adoption</span></button>
+        </nav>
+        <div className="refuge-profile">
+          <div className="avatar">RT</div>
+          <div><strong>Refuge des Tilleuls</strong><span>Sandrine · Responsable</span></div>
+        </div>
+      </aside>
+
+      <main className="refuge-main">
+        <header className="refuge-header">
+          <div>
+            <p>Bonjour Sandrine,</p>
+            <h1>Votre tableau de bord</h1>
+          </div>
+          <div className="header-actions">
+            <button className="search-button" aria-label="Rechercher"><Icon name="search" /></button>
+            <button className="add-button">+ Ajouter un animal</button>
+          </div>
+        </header>
+
+        <section className="metrics" aria-label="Indicateurs">
+          <article><span>À traiter</span><strong>12</strong><small>+3 aujourd&apos;hui</small></article>
+          <article><span>Rencontres</span><strong>8</strong><small>Cette semaine</small></article>
+          <article><span>Suivis en retard</span><strong>3</strong><small>À contacter</small></article>
+          <article><span>En attente</span><strong>6</strong><small>Depuis 6 mois</small></article>
+        </section>
+
+        <section className="refuge-grid">
+          <article className="applications-panel">
+            <div className="panel-heading">
+              <div><p>Candidatures prioritaires</p><h2>Familles compatibles</h2></div>
+              <button>Voir tout</button>
+            </div>
+
+            {[
+              ["Inès M.", "Biscotte", "91%", "En attente", "IM"],
+              ["Louis R.", "Kalou", "88%", "À confirmer", "LR"],
+              ["Claire D.", "Pistache", "86%", "Nouveau", "CD"],
+            ].map(([name, animalName, score, status, initials]) => (
+              <div className="application-row" key={name}>
+                <div className="avatar">{initials}</div>
+                <div className="application-person"><strong>{name}</strong><span>Pour {animalName}</span></div>
+                <div className="application-score"><strong>{score}</strong><span>compatible</span></div>
+                <span className={`status ${status === "Nouveau" ? "new" : ""}`}>{status}</span>
+                <button aria-label={`Ouvrir la candidature de ${name}`} onClick={() => setRefugeView(name === "Inès M." ? "conversation" : "applications")}>›</button>
+              </div>
+            ))}
+          </article>
+
+          <article className="alerts-panel">
+            <div className="panel-heading">
+              <div><p>Suivi post-adoption</p><h2>À surveiller</h2></div>
+            </div>
+            <div className="alert-item">
+              <div className="alert-dot"></div>
+              <div><strong>Biscotte</strong><p>Suivi J+21 à prévoir</p></div>
+              <button>Voir</button>
+            </div>
+            <div className="alert-item">
+              <div className="alert-dot blue"></div>
+              <div><strong>Minette</strong><p>Famille d&apos;accueil à relancer</p></div>
+              <button>Voir</button>
+            </div>
+            <div className="followup-card">
+              <PawMark size={28} />
+              <div><strong>50 adoptions</strong><span>Objectif pilote de 2027</span></div>
+            </div>
+          </article>
+        </section>
+      </main>
+    </div>
+  );
+}
 
 export default function Home() {
+  const [role, setRole] = useState<Role>("adopter");
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
+    <div className="app">
+      <div className="role-switch" aria-label="Changer de démonstration">
+        <button className={role === "adopter" ? "active" : ""} onClick={() => setRole("adopter")}>Adoptant</button>
+        <button className={role === "shelter" ? "active" : ""} onClick={() => setRole("shelter")}>Refuge</button>
+      </div>
+      {role === "adopter" ? <AdoptantView /> : <RefugeView />}
     </div>
   );
 }
