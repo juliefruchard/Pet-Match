@@ -41,6 +41,197 @@ button {
   position: relative;
 }
 
+.entry-shell {
+  min-height: 100vh;
+  background:
+    radial-gradient(circle at 12% 18%, rgba(244, 165, 130, 0.18), transparent 28%),
+    radial-gradient(circle at 88% 82%, rgba(143, 179, 154, 0.16), transparent 25%),
+    var(--cream);
+  display: grid;
+  grid-template-columns: 1fr;
+  grid-template-rows: 90px 1fr;
+  padding: 0 24px;
+}
+
+.entry-brand {
+  width: 100%;
+  max-width: 980px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 24px;
+  font-weight: 800;
+}
+
+.entry-brand div {
+  display: flex;
+  flex-direction: column;
+}
+
+.entry-brand small {
+  margin-top: 3px;
+  color: #806d61;
+  font-family: Nunito, "Trebuchet MS", sans-serif;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.entry-content {
+  width: 100%;
+  max-width: 760px;
+  margin: 0 auto;
+  align-self: center;
+  padding-bottom: 100px;
+}
+
+.entry-content h1 {
+  margin: 5px 0 8px;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: clamp(38px, 6vw, 62px);
+  letter-spacing: -2px;
+}
+
+.entry-intro {
+  max-width: 520px;
+  margin: 0 0 26px;
+  color: #806d61;
+  line-height: 1.55;
+}
+
+.entry-options {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 14px;
+}
+
+.entry-card {
+  min-height: 190px;
+  border: 1px solid rgba(62, 44, 35, 0.08);
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.82);
+  box-shadow: 0 14px 40px rgba(62, 44, 35, 0.07);
+  display: grid;
+  grid-template-columns: 52px 1fr 24px;
+  align-items: center;
+  gap: 12px;
+  padding: 20px;
+  text-align: left;
+  color: var(--truffle);
+  transition: transform 160ms ease, box-shadow 160ms ease;
+}
+
+.entry-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 18px 48px rgba(62, 44, 35, 0.12);
+}
+
+.entry-card strong {
+  display: block;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 21px;
+}
+
+.entry-card p {
+  margin: 7px 0 0;
+  color: #806d61;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.entry-card b {
+  font-size: 26px;
+  color: #806d61;
+}
+
+.entry-icon {
+  width: 52px;
+  height: 52px;
+  border-radius: 15px;
+  display: grid;
+  place-items: center;
+}
+
+.adopter-entry .entry-icon {
+  background: #edf4ef;
+  color: var(--deep-sage);
+}
+
+.shelter-entry .entry-icon {
+  background: #f5dccd;
+  color: var(--terracotta);
+}
+
+.login-shell {
+  min-height: 100vh;
+  display: grid;
+  grid-template-columns: 1fr 520px;
+  background: var(--cream);
+}
+
+.login-brand {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 60px;
+  background:
+    radial-gradient(circle at 20% 20%, rgba(244, 165, 130, 0.16), transparent 30%),
+    #f1e5d8;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 34px;
+  font-weight: 800;
+}
+
+.login-brand p {
+  max-width: 440px;
+  margin: 20px 0 0;
+  color: #806d61;
+  font-family: Nunito, "Trebuchet MS", sans-serif;
+  font-size: 18px;
+  line-height: 1.5;
+}
+
+.login-card {
+  align-self: center;
+  margin: 40px;
+  padding: 38px;
+  border: 1px solid rgba(62, 44, 35, 0.08);
+  border-radius: 20px;
+  background: white;
+  box-shadow: 0 18px 55px rgba(62, 44, 35, 0.1);
+}
+
+.login-card h1 {
+  margin: 5px 0 8px;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 28px;
+}
+
+.login-card > p {
+  color: #806d61;
+  font-size: 12px;
+}
+
+.login-card label {
+  display: grid;
+  gap: 7px;
+  margin: 14px 0;
+  color: #806d61;
+  font-size: 11px;
+  font-weight: 900;
+}
+
+.login-card input {
+  height: 50px;
+  border: 1px solid #ded3c9;
+  border-radius: 12px;
+  background: var(--cream);
+  padding: 0 13px;
+  color: var(--truffle);
+  outline: 0;
+}
+
 .role-switch {
   position: fixed;
   z-index: 50;
@@ -1503,6 +1694,42 @@ button {
 }
 
 @media (max-width: 680px) {
+  .entry-shell {
+    grid-template-rows: 74px 1fr;
+    padding: 0 16px;
+  }
+
+  .entry-content {
+    align-self: start;
+    padding: 38px 0 40px;
+  }
+
+  .entry-content h1 {
+    font-size: 42px;
+  }
+
+  .entry-options {
+    grid-template-columns: 1fr;
+  }
+
+  .entry-card {
+    min-height: 132px;
+  }
+
+  .login-shell {
+    grid-template-columns: 1fr;
+  }
+
+  .login-brand {
+    min-height: 220px;
+    padding: 32px 24px;
+  }
+
+  .login-card {
+    margin: -24px 16px 20px;
+    padding: 24px 18px;
+  }
+
   .role-switch {
     top: auto;
     bottom: 82px;

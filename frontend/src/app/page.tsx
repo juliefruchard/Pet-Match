@@ -96,7 +96,7 @@ function Icon({
 
 function AdoptantView() {
   const [selected, setSelected] = useState(0);
-  const [view, setView] = useState<"meetings" | "profile" | "heart" | "messages" | "adoption" | "detail" | "application" | "sponsor">("meetings");
+  const [view, setView] = useState<"meetings" | "profile" | "heart" | "messages" | "adoption" | "detail" | "application" | "sponsor">("profile");
   const [filterOpen, setFilterOpen] = useState(false);
   const [applicationSent, setApplicationSent] = useState(false);
   const animal = animals[selected];
@@ -296,6 +296,28 @@ function AdoptantNav({
 
 function RefugeView() {
   const [refugeView, setRefugeView] = useState<"dashboard" | "applications" | "agenda" | "animals" | "followup" | "conversation">("dashboard");
+  const [loggedIn, setLoggedIn] = useState(false);
+
+  if (!loggedIn) {
+    return (
+      <div className="login-shell">
+        <section className="login-brand">
+          <PawMark size={54} />
+          <span>Pet&apos;Match</span>
+          <p>L’espace des structures qui mettent les besoins de l’animal au premier plan.</p>
+        </section>
+        <main className="login-card">
+          <p className="eyebrow">Espace refuge</p>
+          <h1>Bienvenue, Sandrine</h1>
+          <p>Connectez-vous pour gérer vos animaux et leurs candidatures.</p>
+          <label><span>Adresse e-mail</span><input type="email" defaultValue="sandrine@refuge-des-tilleuls.fr" /></label>
+          <label><span>Mot de passe</span><input type="password" defaultValue="petmatch2027" /></label>
+          <button className="primary-full" onClick={() => setLoggedIn(true)}>Accéder au tableau de bord</button>
+          <button className="text-full">Lien magique par e-mail</button>
+        </main>
+      </div>
+    );
+  }
 
   if (refugeView === "conversation") {
     return (
@@ -397,15 +419,23 @@ function RefugeView() {
 }
 
 export default function Home() {
-  const [role, setRole] = useState<Role>("adopter");
+  const [role, setRole] = useState<Role | null>(null);
+
+  if (role === "adopter") return <AdoptantView />;
+  if (role === "shelter") return <RefugeView />;
 
   return (
-    <div className="app">
-      <div className="role-switch" aria-label="Changer de démonstration">
-        <button className={role === "adopter" ? "active" : ""} onClick={() => setRole("adopter")}>Adoptant</button>
-        <button className={role === "shelter" ? "active" : ""} onClick={() => setRole("shelter")}>Refuge</button>
-      </div>
-      {role === "adopter" ? <AdoptantView /> : <RefugeView />}
-    </div>
+    <main className="entry-shell">
+      <section className="entry-brand"><PawMark size={48} /><div><span>Pet&apos;Match</span><small>Trouver la bonne famille, pas juste une famille.</small></div></section>
+      <section className="entry-content">
+        <p className="eyebrow">Votre aventure commence ici</p>
+        <h1>Qui êtes-vous ?</h1>
+        <p className="entry-intro">Choisissez votre espace pour découvrir une adoption fondée sur la compatibilité.</p>
+        <div className="entry-options">
+          <button className="entry-card adopter-entry" onClick={() => setRole("adopter")}><span className="entry-icon"><Icon name="heart" size={28} /></span><div><strong>Je suis adoptant</strong><p>Présentez-moi votre mode de vie et trouvez des animaux compatibles.</p></div><b>›</b></button>
+          <button className="entry-card shelter-entry" onClick={() => setRole("shelter")}><span className="entry-icon"><Icon name="grid" size={28} /></span><div><strong>Je suis un refuge</strong><p>Gérez vos fiches, vos candidatures et les suivis post-adoption.</p></div><b>›</b></button>
+        </div>
+      </section>
+    </main>
   );
 }
