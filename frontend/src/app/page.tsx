@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 
-type Role = "adopter" | "shelter";
+type Role = "adopter" | "shelter" | "support";
 
 const fallbackAnimals = [
   {
@@ -591,6 +591,108 @@ function RefugeView() {
   );
 }
 
+const supportProducts = [
+  { name: "Planche de stickers", type: "stickers", price: "8 €", description: "8 stickers illustrés de la Bande à Match." },
+  { name: "Tote bag câlin", type: "bag", price: "18 €", description: "Coton 220 g, grand format quotidien." },
+  { name: "T-shirt adopté", type: "shirt", price: "24 €", description: "Coton doux, coupe unisexe." },
+  { name: "Porte-clés empreinte", type: "key", price: "7 €", description: "Empreinte-cœur en métal brossé." },
+  { name: "Distributeur de sacs", type: "poop", price: "12 €", description: "Compact, clipsable à la laisse." },
+  { name: "Gamelle Pet'Match", type: "bowl", price: "15 €", description: "Acier émaillé, antidérapante." },
+  { name: "Laisse avec cœur", type: "leash", price: "22 €", description: "Sangle résistante, poignée confortable." },
+  { name: "Lumière balade", type: "light", price: "14 €", description: "Bande lumineuse rechargeable pour les sorties." },
+];
+
+function SupportIllustration({ type }: { type: string }) {
+  return (
+    <svg viewBox="0 0 220 180" fill="none" stroke="#3E2C23" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      {type === "stickers" && (
+        <>
+          <rect x="34" y="28" width="152" height="124" rx="12" fill="#FFF8EF" />
+          <circle cx="70" cy="70" r="22" fill="#F4A582" /><circle cx="132" cy="70" r="22" fill="#A9C7E3" /><circle cx="98" cy="116" r="22" fill="#8FB39A" />
+          <path d="M62 70c5 5 11 5 16 0M124 70c5 5 11 5 16 0M90 116c5 5 11 5 16 0" />
+        </>
+      )}
+      {type === "bag" && (
+        <>
+          <path d="M64 64h92l10 92H54l10-92Z" fill="#FFF8EF" /><path d="M82 66c0-27 56-27 56 0" /><path d="M78 112c18-18 46-18 64 0M110 84c-14 14-22 18-22 18 19 5 39 5 58 0 0 0-8-4-22-18" fill="#F4A582" />
+        </>
+      )}
+      {type === "shirt" && (
+        <>
+          <path d="M82 42 58 56l-20 34 28 16 18-22v70h92v-70l18 22 28-16-20-34-24-14-32 14H82Z" fill="#FFF8EF" />
+          <path d="M110 84c-10 10-16 16-16 16 21 7 42 7 63 0 0 0-6-6-16-16M110 84c0-17 31-17 31 0" fill="#F4A582" />
+        </>
+      )}
+      {type === "key" && (
+        <>
+          <circle cx="110" cy="70" r="30" fill="#FFF8EF" /><circle cx="110" cy="70" r="30" /><circle cx="110" cy="70" r="10" fill="#F6CF6B" /><path d="M110 100v45h20" /><ellipse cx="110" cy="150" rx="44" ry="16" fill="#A9C7E3" />
+        </>
+      )}
+      {type === "poop" && (
+        <>
+          <rect x="72" y="44" width="76" height="92" rx="38" fill="#FFF8EF" /><circle cx="110" cy="82" r="28" fill="#F4A582" /><path d="M98 84c8 8 16 8 24 0M110 84l-8 12h16l-8-12Z" /><path d="M88 136h44" />
+        </>
+      )}
+      {type === "bowl" && (
+        <>
+          <ellipse cx="110" cy="70" rx="72" ry="22" fill="#FFF8EF" /><path d="M38 70c5 68 139 68 144 0" fill="#A9C7E3" /><path d="M82 118h56M110 84c-14 14-22 18-22 18 19 5 39 5 58 0 0 0-8-4-22-18" fill="#F4A582" />
+        </>
+      )}
+      {type === "leash" && (
+        <>
+          <path d="M42 42c56 6 92 30 126 82" /><rect x="118" y="112" width="56" height="34" rx="17" fill="#F4A582" /><circle cx="146" cy="129" r="8" /><path d="M42 42c-10 15 10 30 22 17" />
+        </>
+      )}
+      {type === "light" && (
+        <>
+          <rect x="54" y="62" width="112" height="38" rx="19" fill="#FFF8EF" /><rect x="54" y="62" width="112" height="38" rx="19" /><circle cx="82" cy="81" r="8" fill="#F6CF6B" /><circle cx="110" cy="81" r="8" fill="#F6CF6B" /><circle cx="138" cy="81" r="8" fill="#F6CF6B" /><path d="M110 100v38M92 138h36" />
+        </>
+      )}
+    </svg>
+  );
+}
+
+function SupportView({ onBack }: { onBack: () => void }) {
+  const [cartCount, setCartCount] = useState(0);
+
+  return (
+    <main className="support-shell">
+      <header className="support-header">
+        <button className="support-back" onClick={onBack} aria-label="Retour à l'accueil">‹ Retour</button>
+        <div className="brand"><PawMark size={32} /><span>Pet&apos;Match</span></div>
+        <button className="support-cart" aria-label={`Panier : ${cartCount} article${cartCount > 1 ? "s" : ""}`}>Panier <strong>{cartCount}</strong></button>
+      </header>
+
+      <section className="support-hero">
+        <div>
+          <p className="eyebrow">Solidarité utile</p>
+          <h1>Soutenez-nous</h1>
+          <p>Chaque objet aide concrètement les refuges partenaires : soins, stérilisation, transport et accompagnement.</p>
+        </div>
+        <PawMark size={86} />
+      </section>
+
+      <section className="support-products" aria-label="Objets solidaires">
+        {supportProducts.map((product) => (
+          <article className="support-card" key={product.name}>
+            <div className="support-art"><SupportIllustration type={product.type} /><span>Solidaire</span></div>
+            <div className="support-card-copy">
+              <h2>{product.name}</h2>
+              <p>{product.description}</p>
+              <div><strong>{product.price}</strong><button onClick={() => setCartCount((count) => count + 1)} aria-label={`Ajouter ${product.name} au panier`}>Ajouter</button></div>
+            </div>
+          </article>
+        ))}
+      </section>
+
+      <section className="support-impact">
+        <PawMark size={44} />
+        <div><p className="eyebrow">Notre promesse</p><h2>80 % financent les soins des adoptés</h2></div>
+      </section>
+    </main>
+  );
+}
+
 export default function Home() {
   const [role, setRole] = useState<Role | null>(null);
   const [installPrompt, setInstallPrompt] = useState<
@@ -615,6 +717,7 @@ export default function Home() {
 
   if (role === "adopter") return <AdoptantView />;
   if (role === "shelter") return <RefugeView />;
+  if (role === "support") return <SupportView onBack={() => setRole(null)} />;
 
   return (
     <main className="entry-shell">
@@ -626,6 +729,7 @@ export default function Home() {
         <div className="entry-options">
           <button className="entry-card adopter-entry" onClick={() => setRole("adopter")}><span className="entry-icon"><Icon name="heart" size={28} /></span><div><strong>Je suis adoptant</strong><p>Présentez-moi votre mode de vie et trouvez des animaux compatibles.</p></div><b>›</b></button>
           <button className="entry-card shelter-entry" onClick={() => setRole("shelter")}><span className="entry-icon"><Icon name="grid" size={28} /></span><div><strong>Je suis un refuge</strong><p>Gérez vos fiches, vos candidatures et les suivis post-adoption.</p></div><b>›</b></button>
+          <button className="entry-card support-entry" onClick={() => setRole("support")}><span className="entry-icon"><Icon name="hand" size={28} /></span><div><strong>Soutenez-nous</strong><p>Objets solidaires, stickers, accessoires utiles et initiatives locales.</p></div><b>›</b></button>
         </div>
         <button className="install-app-button" onClick={installApplication} disabled={!installPrompt}>
           {installPrompt ? "Télécharger l’application" : "Application installable sur cet appareil"}
