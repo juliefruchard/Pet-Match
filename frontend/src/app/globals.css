@@ -11,6 +11,314 @@
   --honey: #f6cf6b;
 }
 
+/* Shared visual system — all application surfaces */
+:root {
+  --radius-xs: 10px;
+  --radius-sm: 14px;
+  --radius-md: 18px;
+  --radius-lg: 24px;
+  --radius-pill: 999px;
+  --shadow-soft: 0 12px 32px rgba(62, 44, 35, 0.08);
+  --shadow-lifted: 0 18px 44px rgba(62, 44, 35, 0.13);
+}
+
+.entry-shell,
+.login-shell,
+.adoptant-shell,
+.flow-shell,
+.refuge-shell,
+.refuge-section-shell,
+.support-shell,
+.landing-shell {
+  color: var(--truffle);
+}
+
+.entry-card,
+.login-card,
+.animal-card,
+.applications-panel,
+.alerts-panel,
+.support-card,
+.landing-proof-grid article,
+.landing-actor-grid article,
+.landing-steps article,
+.refuge-list-view,
+.refuge-list article {
+  border-radius: var(--radius-lg);
+  border: 1px solid rgba(62, 44, 35, 0.08);
+  box-shadow: var(--shadow-soft);
+}
+
+.entry-card,
+.login-card,
+.animal-card,
+.applications-panel,
+.alerts-panel,
+.support-card,
+.landing-proof-grid article,
+.landing-actor-grid article,
+.landing-steps article,
+.refuge-list-view,
+.refuge-list article {
+  background: #fffdf9;
+}
+
+.primary-full,
+.landing-primary,
+.landing-enter,
+.landing-section-heading button,
+.landing-actor-grid button,
+.landing-cta button,
+.landing-footer button,
+.round-action.meet,
+.support-card-copy button,
+.add-button {
+  border-radius: var(--radius-pill);
+  transition: transform 160ms ease, box-shadow 160ms ease, background 160ms ease;
+}
+
+.primary-full:hover,
+.landing-primary:hover,
+.landing-enter:hover,
+.landing-section-heading button:hover,
+.landing-actor-grid button:hover,
+.landing-cta button:hover,
+.landing-footer button:hover,
+.round-action.meet:hover,
+.support-card-copy button:hover,
+.add-button:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 22px rgba(180, 83, 47, 0.18);
+}
+
+.entry-card,
+.support-card,
+.landing-steps article,
+.landing-actor-grid article,
+.landing-proof-grid article,
+.refuge-list article {
+  transition: transform 180ms ease, box-shadow 180ms ease;
+}
+
+.entry-card:hover,
+.support-card:hover,
+.landing-steps article:hover,
+.landing-actor-grid article:hover,
+.landing-proof-grid article:hover,
+.refuge-list article:hover {
+  transform: translateY(-3px);
+  box-shadow: var(--shadow-lifted);
+}
+
+.flow-header,
+.adoptant-header,
+.support-header,
+.refuge-header,
+.landing-header {
+  min-height: 70px;
+}
+
+.life-form label,
+.message-field,
+.shared-balance,
+.application-animal,
+.welcome-card,
+.need-comparison,
+.detail-needs div,
+.adoption-timeline,
+.filter-sheet,
+.support-cart-drawer,
+.refuge-list-view,
+.refuge-list article {
+  border-radius: var(--radius-md);
+}
+
+.refuge-list-view {
+  min-height: 420px;
+  padding: 20px;
+}
+
+.refuge-list-view > p {
+  max-width: 620px;
+  margin: 0 0 18px;
+  color: #806d61;
+}
+
+.refuge-list {
+  display: grid;
+  gap: 9px;
+}
+
+.refuge-list article {
+  min-height: 78px;
+  display: grid;
+  grid-template-columns: 42px 1fr 140px 110px 28px;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  box-shadow: none;
+}
+
+.refuge-list article > div:nth-child(2) {
+  display: flex;
+  flex-direction: column;
+}
+
+.refuge-list article > div:nth-child(2) span,
+.refuge-list article > span {
+  color: #806d61;
+  font-size: 11px;
+}
+
+.refuge-list article > b {
+  justify-self: start;
+  border-radius: 999px;
+  background: #edf4ef;
+  color: var(--deep-sage);
+  padding: 7px 9px;
+  font-size: 10px;
+}
+
+.refuge-list article > button {
+  border: 0;
+  background: transparent;
+  color: #806d61;
+  font-size: 24px;
+}
+
+.refuge-section-shell {
+  background: #f7f3ed;
+}
+
+.brand-button {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  cursor: pointer;
+}
+
+.skip-link {
+  position: fixed;
+  z-index: 100;
+  top: 12px;
+  left: 12px;
+  transform: translateY(-160%);
+  border-radius: 999px;
+  background: var(--truffle);
+  color: var(--cream);
+  padding: 10px 14px;
+  font-size: 13px;
+  font-weight: 900;
+  text-decoration: none;
+  transition: transform 160ms ease;
+}
+
+.skip-link:focus {
+  transform: translateY(0);
+}
+
+.login-brand-button {
+  border: 0;
+  background: transparent;
+  color: var(--truffle);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0;
+  font-family: var(--font-fraunces), Fraunces, Georgia, serif;
+  font-size: 34px;
+  font-weight: 800;
+}
+
+.login-brand-button span {
+  display: inline;
+}
+
+.entry-brand-button {
+  border: 0;
+  background: transparent;
+  color: var(--truffle);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0;
+  text-align: left;
+  cursor: pointer;
+}
+
+.refuge-list-view,
+.refuge-list article,
+.life-form label,
+.application-animal,
+.message-field,
+.shared-balance,
+.adoption-timeline,
+.sent-state,
+.profile-flow,
+.animal-detail,
+.application-flow,
+.simple-flow {
+  scroll-margin-top: 18px;
+}
+
+.refuge-list article {
+  background: #fffdf9;
+}
+
+.refuge-list article button,
+.support-cart-drawer button,
+.support-cart-drawer a,
+.chat-actions button,
+.chat-input button,
+.refuge-sidebar nav button,
+.adopter-nav button {
+  transition: background 160ms ease, color 160ms ease, transform 160ms ease, border-color 160ms ease;
+}
+
+.refuge-list article button:hover,
+.support-cart-drawer button:hover,
+.chat-actions button:hover,
+.chat-input button:hover {
+  transform: translateY(-1px);
+}
+
+@media (max-width: 680px) {
+  .entry-sticker {
+    width: 112px;
+    height: 112px;
+    right: 8px;
+    top: -10px;
+    grid-template-columns: 48px 1fr;
+  }
+
+  .entry-sticker .animal-illustration.small {
+    width: 48px;
+    height: 48px;
+  }
+
+  .entry-sticker span {
+    font-size: 10px;
+  }
+
+  .refuge-list-view {
+    min-height: 360px;
+    padding: 14px;
+  }
+
+  .refuge-list article {
+    grid-template-columns: 38px 1fr 24px;
+  }
+
+  .refuge-list article > span,
+  .refuge-list article > b {
+    display: none;
+  }
+
+  .login-brand-button {
+    font-size: 28px;
+  }
+}
+
 ::selection {
   background: var(--honey);
   color: var(--truffle);
@@ -613,7 +921,64 @@ a:focus-visible,
   display: grid;
   grid-template-columns: 1fr;
   grid-template-rows: 90px 1fr;
-  padding: 0 24px;
+  padding: 0 24px 32px;
+}
+
+.entry-content {
+  position: relative;
+  max-width: 980px;
+  padding-bottom: 40px;
+}
+
+.entry-sticker {
+  position: absolute;
+  z-index: 2;
+  right: 6px;
+  top: -20px;
+  width: 154px;
+  height: 154px;
+  border: 1.5px solid rgba(62, 44, 35, 0.78);
+  border-radius: 42px 30px 38px 28px;
+  background: #f6dc82;
+  box-shadow:
+    0 0 0 7px rgba(255, 248, 239, 0.95),
+    0 0 0 9px rgba(62, 44, 35, 0.18),
+    0 16px 34px rgba(62, 44, 35, 0.10);
+  transform: rotate(3deg);
+  display: grid;
+  grid-template-columns: 62px 1fr;
+  align-items: center;
+  gap: 6px;
+  padding: 12px;
+}
+
+.entry-sticker .animal-illustration.small {
+  width: 62px;
+  height: 62px;
+  border: 0;
+  border-radius: 50%;
+  box-shadow: none;
+  background: #fff8ef;
+}
+
+.entry-sticker span {
+  font-family: var(--font-fraunces), Fraunces, Georgia, serif;
+  font-size: 13px;
+  line-height: 1.1;
+  text-align: left;
+}
+
+.entry-options {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.entry-card {
+  min-height: 210px;
+  grid-template-columns: 52px 1fr 20px;
+  border-radius: 26px 18px 24px 18px;
+  background: #fffdf9;
+  box-shadow: 0 12px 36px rgba(62, 44, 35, 0.09);
 }
 
 .entry-brand {
@@ -1285,9 +1650,27 @@ a:focus-visible,
   height: 300%;
   max-width: none;
   position: absolute;
-  object-fit: fill;
+  object-fit: cover;
   user-select: none;
   pointer-events: none;
+}
+
+.animal-illustration.species-sheet.species-variant-0 {
+  background: #f4d8a1;
+}
+
+.animal-illustration.species-sheet.species-variant-1 {
+  background: #b8cfb2;
+}
+
+.animal-illustration.species-sheet.species-variant-2 {
+  background: #bacfe1;
+}
+
+.animal-photo .species-sheet-window img,
+.detail-photo .species-sheet-window img {
+  transform: scale(1.04);
+  transform-origin: center;
 }
 
 .animal-illustration.species-sheet.small {

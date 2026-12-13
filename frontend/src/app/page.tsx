@@ -32,7 +32,7 @@ const fallbackAnimals = [
   },
 ];
 
-function AnimalIllustration({ species, size = "large" }: { species: string; size?: "large" | "small" }) {
+function AnimalIllustration({ species, name, size = "large" }: { species: string; name?: string; size?: "large" | "small" }) {
   const normalized = species.toLowerCase();
   const positions: Record<string, [number, number]> = {
     chien: [0, 0],
@@ -47,15 +47,18 @@ function AnimalIllustration({ species, size = "large" }: { species: string; size
   };
   const key = normalized.replace(/[-' ]/g, "");
   const [column, row] = positions[key] ?? positions.chien;
+  const variantSeed = [...(name ?? species)].reduce((sum, character) => sum + character.charCodeAt(0), 0) % 3;
+  const variantClass = `species-variant-${variantSeed}`;
   return (
-    <div className={`animal-illustration species-sheet ${size}`} role="img" aria-label={`Illustration de ${species}`}>
+    <div className={`animal-illustration species-sheet ${size} ${variantClass}`} role="img" aria-label={`Illustration de ${species}`}>
       <div className="species-sheet-window">
         <Image
           src="/illustrations/especes-petmatch.jpg"
           alt=""
           width={768}
-          height={1024}
+          height={768}
           unoptimized
+          priority={size === "large"}
           draggable="false"
           style={{
             width: "300%",
@@ -144,6 +147,8 @@ function AdoptantView({ onHome }: { onHome: () => void }) {
   const [authEmail, setAuthEmail] = useState("");
   const [authPassword, setAuthPassword] = useState("");
   const [authError, setAuthError] = useState("");
+  const [housing, setHousing] = useState("Appartement");
+  const [experience, setExperience] = useState("Déjà adopté");
 
   async function submitAdopterAuth() {
     setAuthError("");
@@ -235,8 +240,10 @@ function AdoptantView({ onHome }: { onHome: () => void }) {
     return (
       <div className="login-shell adopter-login">
         <section className="login-brand">
-          <PawMark size={54} />
-          <span>Pet&apos;Match</span>
+          <button className="brand login-brand-button" onClick={onHome} aria-label="Retour à l'accueil">
+            <PawMark size={54} />
+            <span>Pet&apos;Match</span>
+          </button>
           <p>Partez d’un quotidien réel pour rencontrer les animaux qui peuvent vraiment vous convenir.</p>
         </section>
         <main className="login-card">
@@ -266,8 +273,8 @@ function AdoptantView({ onHome }: { onHome: () => void }) {
           <div className="life-form">
             <label><span>Temps disponible pour les sorties</span><strong>30 min / jour</strong><input type="range" min="0" max="180" defaultValue="30" /></label>
             <label><span>Absence en semaine</span><strong>6 h / jour</strong><input type="range" min="0" max="12" defaultValue="6" /></label>
-            <label><span>Logement</span><strong>Appartement</strong><div className="option-row"><button className="selected">Appartement</button><button>Maison</button></div></label>
-            <label><span>Expérience avec les chiens</span><strong>Déjà adopté</strong><div className="option-row"><button>Débutante</button><button className="selected">Déjà adopté</button></div></label>
+            <label><span>Logement</span><strong>{housing}</strong><div className="option-row"><button className={housing === "Appartement" ? "selected" : ""} onClick={() => setHousing("Appartement")}>Appartement</button><button className={housing === "Maison" ? "selected" : ""} onClick={() => setHousing("Maison")}>Maison</button></div></label>
+            <label><span>Expérience avec les chiens</span><strong>{experience}</strong><div className="option-row"><button className={experience === "Débutante" ? "selected" : ""} onClick={() => setExperience("Débutante")}>Débutante</button><button className={experience === "Déjà adopté" ? "selected" : ""} onClick={() => setExperience("Déjà adopté")}>Déjà adopté</button></div></label>
           </div>
           <button className="primary-full" onClick={() => setView("meetings")}>Mettre à jour mon bilan</button>
         </main>
@@ -279,9 +286,15 @@ function AdoptantView({ onHome }: { onHome: () => void }) {
   if (view === "detail") {
     return (
       <div className="flow-shell detail-shell">
-        <header className="flow-header"><button onClick={() => setView("meetings")} aria-label="Retour">‹</button><h1>{animal.name}</h1><button className="share-button" aria-label="Partager">↗</button></header>
+        <header className="flow-header"><button onClick={() => setView("meetings")} aria-label="Retour">‹</button><h1>{animal.name}</h1><button className="share-button" aria-label="Partager" onClick={() => {
+          if (navigator.share) {
+            navigator.share({ title: `${animal.name} · Pet'Match`, text: `Découvrez ${animal.name} sur Pet'Match.`, url: window.location.href }).catch(() => undefined);
+          } else {
+            navigator.clipboard?.writeText(window.location.href).catch(() => undefined);
+          }
+        }}>↗</button></header>
         <main className="animal-detail">
-          <div className="detail-photo"><AnimalIllustration species={animal.species} /><span>89 % compatible</span></div>
+          <div className="detail-photo"><AnimalIllustration species={animal.species} name={animal.name} /><span>89 % compatible</span></div>
           <section className="detail-copy"><p className="eyebrow">Je suis {animal.name}</p><h2>J’aime explorer, renifler et apprendre.</h2><p>Les changements brusques m’inquiètent. Les routines m’aident à prendre confiance. Un appartement peut me convenir si mes sorties sont assurées.</p></section>
           <section className="need-comparison">
             <p className="eyebrow">Notre rythme</p>
@@ -357,7 +370,7 @@ function AdoptantView({ onHome }: { onHome: () => void }) {
 
         <article className="animal-card">
           <div className="animal-photo">
-            <AnimalIllustration species={animal.species} />
+            <AnimalIllustration species={animal.species} name={animal.name} />
             <div className="photo-badges">
               {selected === 0 && <span>Longtemps en attente</span>}
               {selected === 1 && <span>À adopter en binôme</span>}
@@ -448,12 +461,113 @@ function AdoptantNav({
   );
 }
 
+function RefugeSectionView({
+  section,
+  setSection,
+  onHome,
+}: {
+  section: "applications" | "agenda" | "animals" | "followup";
+  setSection: (section: "dashboard" | "applications" | "agenda" | "animals" | "followup" | "conversation") => void;
+  onHome: () => void;
+}) {
+  const copy = {
+    applications: {
+      eyebrow: "Candidatures",
+      title: "Dossiers à examiner",
+      text: "Les demandes complètes sont classées selon leur compatibilité avec les besoins de l’animal.",
+    },
+    animals: {
+      eyebrow: "Animaux",
+      title: "Fiches des adoptés",
+      text: "Centralisez les histoires, besoins, médias et statuts de chaque animal.",
+    },
+    agenda: {
+      eyebrow: "Rencontres",
+      title: "Agenda des visites",
+      text: "Préparez les rencontres, balades et visites de pré-adoption.",
+    },
+    followup: {
+      eyebrow: "Post-adoption",
+      title: "Suivi des familles",
+      text: "Revenez sur les premiers jours, les routines et les difficultés d’installation.",
+    },
+  }[section];
+
+  const rows =
+    section === "applications"
+      ? [
+          ["Inès M.", "Oslo", "89 %", "À examiner"],
+          ["Louis R.", "Kalou", "88 %", "Entretien"],
+          ["Claire D.", "Pistache", "86 %", "Nouveau"],
+        ]
+      : section === "animals"
+        ? [
+            ["Oslo", "Chien · 4 ans", "Disponible", "89 %"],
+            ["Pistache", "Lapine · 2 ans", "Disponible", "87 %"],
+            ["Minette", "Chat · 11 ans", "Longue attente", "84 %"],
+          ]
+        : section === "agenda"
+          ? [
+              ["Mercredi 14 h", "Oslo · Balade", "Camille M.", "À confirmer"],
+              ["Vendredi 10 h", "Pistache · Visite", "Claire D.", "Confirmée"],
+              ["Samedi 15 h", "Minette · Rencontre", "Gérard P.", "Confirmée"],
+            ]
+          : [
+              ["J+3", "Oslo", "Camille M.", "À compléter"],
+              ["J+21", "Minette", "Gérard P.", "À prévoir"],
+              ["J+90", "Kalou", "Louis R.", "Terminé"],
+            ];
+
+  return (
+    <div className="refuge-shell refuge-section-shell">
+      <aside className="refuge-sidebar">
+        <button className="brand refuge-brand brand-button" onClick={onHome} aria-label="Retour à l'accueil">
+          <PawMark size={32} /><span>Pet&apos;Match</span>
+        </button>
+        <nav aria-label="Navigation refuge">
+          <button onClick={() => setSection("dashboard")}><Icon name="grid" /><span>Tableau de bord</span></button>
+          <button className={section === "animals" ? "active" : ""} onClick={() => setSection("animals")}><Icon name="paw" /><span>Animaux</span></button>
+          <button className={section === "applications" ? "active" : ""} onClick={() => setSection("applications")}><Icon name="users" /><span>Candidatures</span><b>12</b></button>
+          <button className={section === "agenda" ? "active" : ""} onClick={() => setSection("agenda")}><Icon name="calendar" /><span>Agenda</span></button>
+          <button onClick={() => setSection("applications")}><Icon name="home" /><span>Familles d&apos;accueil</span></button>
+          <button className={section === "followup" ? "active" : ""} onClick={() => setSection("followup")}><Icon name="hand" /><span>Suivi post-adoption</span></button>
+        </nav>
+      </aside>
+      <main className="refuge-main">
+        <header className="refuge-header">
+          <div><p>{copy.eyebrow}</p><h1>{copy.title}</h1></div>
+          <div className="header-actions">
+            {section === "animals" && <button className="add-button" onClick={() => setSection("animals")}>+ Ajouter un animal</button>}
+            {section === "agenda" && <button className="add-button" onClick={() => setSection("agenda")}>+ Proposer un créneau</button>}
+          </div>
+        </header>
+        <section className="refuge-list-view">
+          <p>{copy.text}</p>
+          <div className="refuge-list">
+            {rows.map((row) => (
+              <article key={row.join("-")}>
+                <div className="avatar">{row[0].slice(0, 2).toUpperCase()}</div>
+                <div><strong>{row[0]}</strong><span>{row[1]}</span></div>
+                <span>{row[2]}</span>
+                <b>{row[3]}</b>
+                <button onClick={() => section === "applications" ? setSection("applications") : setSection(section)} aria-label={`Ouvrir ${row[0]}`}>›</button>
+              </article>
+            ))}
+          </div>
+        </section>
+      </main>
+    </div>
+  );
+}
+
 function RefugeView({ onHome }: { onHome: () => void }) {
   const [refugeView, setRefugeView] = useState<"dashboard" | "applications" | "agenda" | "animals" | "followup" | "conversation">("dashboard");
   const [loggedIn, setLoggedIn] = useState(false);
   const [shelterEmail, setShelterEmail] = useState("");
   const [shelterPassword, setShelterPassword] = useState("");
   const [shelterAuthError, setShelterAuthError] = useState("");
+  const [chatMessage, setChatMessage] = useState("");
+  const [chatSent, setChatSent] = useState(false);
 
   useEffect(() => {
     fetch("/api/auth/me", { credentials: "include" })
@@ -484,8 +598,10 @@ function RefugeView({ onHome }: { onHome: () => void }) {
     return (
       <div className="login-shell">
         <section className="login-brand">
-          <PawMark size={54} />
-          <span>Pet&apos;Match</span>
+          <button className="brand login-brand-button" onClick={onHome} aria-label="Retour à l'accueil">
+            <PawMark size={54} />
+            <span>Pet&apos;Match</span>
+          </button>
           <p>L’espace des structures qui mettent les besoins de l’animal au premier plan.</p>
         </section>
         <main className="login-card">
@@ -501,17 +617,40 @@ function RefugeView({ onHome }: { onHome: () => void }) {
     );
   }
 
+  if (refugeView === "applications" || refugeView === "agenda" || refugeView === "animals" || refugeView === "followup") {
+    return (
+      <RefugeSectionView
+        section={refugeView}
+        setSection={setRefugeView}
+        onHome={onHome}
+      />
+    );
+  }
+
   if (refugeView === "conversation") {
     return (
       <div className="refuge-conversation">
         <header className="conversation-header"><button onClick={() => setRefugeView("applications")} aria-label="Retour">‹</button><div><span>Dossier adoptant</span><strong>Camille avec Oslo</strong></div><button aria-label="Informations">···</button></header>
         <main className="conversation-layout">
           <aside className="conversation-profile"><div className="avatar large">CM</div><h2>Camille M.</h2><p>Appartement · 30 min / jour · 6 h d’absence</p><dl><div><dt>Expérience</dt><dd>Déjà adopté</dd></div><div><dt>Foyer</dt><dd>Calme, seule</dd></div><div><dt>Statut</dt><dd>Demande reçue</dd></div></dl></aside>
-          <section className="chat-panel"><div className="chat-messages"><article className="message theirs"><span>Camille</span><p>Je télétravaille deux jours par semaine et connais un voisin qui peut aider aux promenades.</p></article><article className="message ours"><span>Sophie</span><p>Comment ce relais fonctionnerait-il les jours où vous êtes absente ?</p></article></div><div className="chat-actions"><button>Demander des précisions</button><button>Proposer une balade</button></div><form className="chat-input" onSubmit={(event) => event.preventDefault()}><input aria-label="Message" placeholder="Écrire à Camille…" /><button type="submit">Envoyer</button></form></section>
+          <section className="chat-panel">
+            <div className="chat-messages">
+              <article className="message theirs"><span>Camille</span><p>Je télétravaille deux jours par semaine et connais un voisin qui peut aider aux promenades.</p></article>
+              {chatSent && <article className="message ours"><span>Sophie</span><p>{chatMessage || "Je propose une balade au refuge pour faire connaissance."}</p></article>}
+              {!chatSent && <article className="message ours"><span>Sophie</span><p>Comment ce relais fonctionnerait-il les jours où vous êtes absente ?</p></article>}
+            </div>
+            <div className="chat-actions"><button onClick={() => { setChatMessage("Pouvez-vous préciser comment le relais fonctionnera les jours où vous êtes absente ?"); setChatSent(true); }}>Demander des précisions</button><button onClick={() => { setChatMessage("Je propose une balade au refuge pour faire connaissance."); setChatSent(true); }}>Proposer une balade</button></div>
+            <form className="chat-input" onSubmit={(event) => { event.preventDefault(); if (chatMessage.trim()) setChatSent(true); }}>
+              <input aria-label="Message" value={chatMessage} onChange={(event) => setChatMessage(event.target.value)} placeholder="Écrire à Camille…" />
+              <button type="submit">Envoyer</button>
+            </form>
+          </section>
         </main>
       </div>
     );
   }
+
+  const refugeActiveView = refugeView as string;
 
   return (
     <div className="refuge-shell">
@@ -521,12 +660,12 @@ function RefugeView({ onHome }: { onHome: () => void }) {
           <span>Pet&apos;Match</span>
         </button>
         <nav aria-label="Navigation refuge">
-          <button className={refugeView === "dashboard" ? "active" : ""} onClick={() => setRefugeView("dashboard")}><Icon name="grid" /><span>Tableau de bord</span></button>
-          <button className={refugeView === "animals" ? "active" : ""} onClick={() => setRefugeView("dashboard")}><Icon name="paw" /><span>Animaux</span></button>
-          <button className={refugeView === "applications" ? "active" : ""} onClick={() => setRefugeView("applications")}><Icon name="users" /><span>Candidatures</span><b>12</b></button>
-          <button className={refugeView === "agenda" ? "active" : ""} onClick={() => setRefugeView("dashboard")}><Icon name="calendar" /><span>Agenda</span></button>
-          <button><Icon name="home" /><span>Familles d&apos;accueil</span></button>
-          <button className={refugeView === "followup" ? "active" : ""} onClick={() => setRefugeView("dashboard")}><Icon name="hand" /><span>Suivi post-adoption</span></button>
+          <button className={refugeActiveView === "dashboard" ? "active" : ""} onClick={() => setRefugeView("dashboard")}><Icon name="grid" /><span>Tableau de bord</span></button>
+          <button className={refugeActiveView === "animals" ? "active" : ""} onClick={() => setRefugeView("animals")}><Icon name="paw" /><span>Animaux</span></button>
+          <button className={refugeActiveView === "applications" ? "active" : ""} onClick={() => setRefugeView("applications")}><Icon name="users" /><span>Candidatures</span><b>12</b></button>
+          <button className={refugeActiveView === "agenda" ? "active" : ""} onClick={() => setRefugeView("agenda")}><Icon name="calendar" /><span>Agenda</span></button>
+          <button onClick={() => setRefugeView("applications")}><Icon name="home" /><span>Familles d&apos;accueil</span></button>
+          <button className={refugeActiveView === "followup" ? "active" : ""} onClick={() => setRefugeView("followup")}><Icon name="hand" /><span>Suivi post-adoption</span></button>
         </nav>
         <div className="refuge-profile">
           <div className="avatar">RT</div>
@@ -541,8 +680,8 @@ function RefugeView({ onHome }: { onHome: () => void }) {
             <h1>Votre tableau de bord</h1>
           </div>
           <div className="header-actions">
-            <button className="search-button" aria-label="Rechercher"><Icon name="search" /></button>
-            <button className="add-button">+ Ajouter un animal</button>
+            <button className="search-button" aria-label="Rechercher" onClick={() => setRefugeView("applications")}><Icon name="search" /></button>
+            <button className="add-button" onClick={() => setRefugeView("animals")}>+ Ajouter un animal</button>
           </div>
         </header>
 
@@ -557,7 +696,7 @@ function RefugeView({ onHome }: { onHome: () => void }) {
           <article className="applications-panel">
             <div className="panel-heading">
               <div><p>Candidatures prioritaires</p><h2>Familles compatibles</h2></div>
-              <button>Voir tout</button>
+              <button onClick={() => setRefugeView("applications")}>Voir tout</button>
             </div>
 
             {[
@@ -582,12 +721,12 @@ function RefugeView({ onHome }: { onHome: () => void }) {
             <div className="alert-item">
               <div className="alert-dot"></div>
               <div><strong>Biscotte</strong><p>Suivi J+21 à prévoir</p></div>
-              <button>Voir</button>
+              <button onClick={() => setRefugeView("followup")}>Voir</button>
             </div>
             <div className="alert-item">
               <div className="alert-dot blue"></div>
               <div><strong>Minette</strong><p>Famille d&apos;accueil à relancer</p></div>
-              <button>Voir</button>
+              <button onClick={() => setRefugeView("followup")}>Voir</button>
             </div>
             <div className="followup-card">
               <PawMark size={28} />
@@ -860,8 +999,16 @@ export default function Home() {
 
   return (
     <main className="entry-shell">
-      <section className="entry-brand"><PawMark size={48} /><div><span>Pet&apos;Match</span><small>Trouver la bonne famille, pas juste une famille.</small></div></section>
+      <section className="entry-brand">
+        <button className="entry-brand-button" onClick={() => setLandingOpen(true)} aria-label="Retour à la page d'accueil">
+          <PawMark size={48} /><div><span>Pet&apos;Match</span><small>Trouver la bonne famille, pas juste une famille.</small></div>
+        </button>
+      </section>
       <section className="entry-content">
+        <div className="entry-sticker">
+          <AnimalIllustration species="Chien" size="small" />
+          <span>Bienvenue chez<br />Pet&apos;Match</span>
+        </div>
         <p className="eyebrow">Votre aventure commence ici</p>
         <h1>Qui êtes-vous ?</h1>
         <p className="entry-intro">Choisissez votre espace pour découvrir une adoption fondée sur la compatibilité.</p>

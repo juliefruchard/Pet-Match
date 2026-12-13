@@ -34,7 +34,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="fr" className={`${fraunces.variable} ${nunito.variable} h-full antialiased`}>
       <body className="min-h-full">
-        {children}
+        <a className="skip-link" href="#main-content">Aller au contenu principal</a>
+        <div id="main-content">{children}</div>
         <PwaRegister />
       </body>
     </html>
