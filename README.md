@@ -8,7 +8,7 @@ En France, les abandons augmentent, les refuges débordent et les familles adopt
 
 **Pet'Match inverse la logique.**
 
-L'application (PWA) commence par l’adopté : son caractère, sa santé, son rythme de vie, son passé et ses besoins essentiels, toutes ces informations sont communiqués par les refuges. Elle confronte ensuite ces critères au mode de vie de l’adoptant grâce à un moteur de compatibilité transparent et aux données partagés par l'utilisateur lors de son inscritpion en répondant au questionnaire.
+L’application (PWA) commence par l’adopté : son caractère, sa santé, son rythme de vie, son passé et ses besoins essentiels. Toutes ces informations sont communiquées par les refuges. Elle confronte ensuite ces critères au mode de vie de l’adoptant grâce à un moteur de compatibilité transparent et aux données partagées par l’utilisateur lors de son inscription, en répondant au questionnaire.
 
 Chaque animal peut ainsi trouver une famille réellement adaptée, plutôt qu’une famille attirée uniquement par son apparence.
 
@@ -23,7 +23,7 @@ Chaque animal peut ainsi trouver une famille réellement adaptée, plutôt qu’
 
 Chaque score de compatibilité est expliqué critère par critère. Les décalages sont identifiés avant l’adoption, puis les familles sont accompagnées à **J+3, J+21 et J+90**, moments clés pour sécuriser l’installation de l’animal.
 
-Pensée comme une webapp accessible et installable sur mobile, Pet'Match fonctionne également sur ordinateur, dispose d’un mode hors-ligne adapté aux territoires Outre-Mer et couvre les chiens, les chats, les NAC et les équidés.
+Pensée comme une webapp accessible et installable sur mobile, Pet'Match fonctionne également sur ordinateur, dispose d’un mode hors-ligne adapté aux territoires d’Outre-mer et couvre les chiens, les chats, les NAC et les équidés.
 
 ## Notre ambition
 
