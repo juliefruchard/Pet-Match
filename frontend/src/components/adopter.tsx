@@ -309,7 +309,7 @@ function ReadAloud({ animal }: { animal: Animal }) {
   function toggle() {
     window.speechSynthesis.cancel();
     if (reading) return setReading(false);
-    const text = [title(animal), animal.description, animal.shelter, animal.quote, ...animal.gauges.map((gauge) => `${gauge.label} : ${gauge.text}`), ...animal.living.map((item) => `${item.label} : ${item.value}`)].filter(Boolean).join(". ");
+    const text = [title(animal), animal.description, animal.shelter, animal.quote, ...(animal.story?.text ?? []), ...animal.gauges.map((gauge) => `${gauge.label} : ${gauge.text}`), ...animal.living.map((item) => `${item.label} : ${item.value}`)].filter(Boolean).join(". ");
     const speech = new SpeechSynthesisUtterance(text);
     speech.lang = "fr-FR";
     speech.onend = () => setReading(false);
@@ -317,6 +317,25 @@ function ReadAloud({ animal }: { animal: Animal }) {
     setReading(true);
   }
   return <button type="button" className="btn btn-soft self-start" aria-pressed={reading} onClick={toggle}>{reading ? "Arrêter la lecture" : "Écouter la fiche"}</button>;
+}
+
+/** Le passé de l'animal, raconté à la première personne par le refuge. */
+function Story({ animal }: { animal: Animal }) {
+  const { story } = animal;
+  return (
+    <section className="card flex flex-col gap-3" aria-labelledby="mon-histoire">
+      <div className="flex items-center gap-3"><IconTile icon="book" tone="peche" size={36} /><h2 id="mon-histoire" className="text-xl">Mon histoire</h2></div>
+      {story ? (
+        <>
+          <dl className="grid grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] gap-2.5">
+            {[["Au refuge depuis", story.since], ["Pourquoi je suis là", story.why]].map(([label, value]) => <div key={label} className="rounded-2xl bg-creme p-3"><dt className="eyebrow !text-discret">{label}</dt><dd className="text-sm font-bold">{value}</dd></div>)}
+          </dl>
+          {story.text.map((paragraph) => <p key={paragraph} className="leading-relaxed">{paragraph}</p>)}
+          <p className="hint">Raconté par l’équipe du refuge, à partir de ce qu’elle sait {de(animal.name)}.</p>
+        </>
+      ) : <p className="hint">Le refuge n’a pas encore raconté son histoire. Vous pourrez lui poser la question dans votre demande.</p>}
+    </section>
+  );
 }
 
 export function AnimalSheet({ animal }: { animal: Animal }) {
@@ -341,6 +360,7 @@ export function AnimalSheet({ animal }: { animal: Animal }) {
           <div className="flex flex-wrap gap-2"><FavoriteButton animal={animal} />{prefs.voice && <ReadAloud animal={animal} />}</div>
           {animal.facts.length > 0 && <Facts facts={animal.facts} />}
           {!animal.facts.length && <Pills tags={animal.traits} />}
+          <Story animal={animal} />
         </div>
         <div className="flex flex-col gap-5">
           <div className="card lg:!border-0 lg:!bg-transparent lg:!p-0"><Character animal={animal} heading="Mon caractère" as="h2" /></div>

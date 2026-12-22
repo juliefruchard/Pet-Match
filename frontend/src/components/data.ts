@@ -30,6 +30,8 @@ export type Animal = {
   /** Critères éliminatoires fixés par le refuge. */
   refuses?: { cats?: boolean; childrenUnder8?: boolean };
   sponsorText?: string;
+  /** Son passé, raconté à la première personne par le refuge. */
+  story?: { text: string[]; since: string; why: string };
 };
 
 export const demoAnimals: Animal[] = [
@@ -61,6 +63,14 @@ export const demoAnimals: Animal[] = [
       { icon: "clock", label: "Seul", value: "À apprendre", tone: "peche" },
     ],
     sponsorText: "Oslo, 4 ans, attend sa famille aux Pattes ouvertes, à Bron. Votre parrainage finance ses soins, ses sorties avec un promeneur et ses séances avec l’éducatrice.",
+    story: {
+      since: "6 mois", why: "Famille partie vivre à l’étranger",
+      text: [
+        "Je suis arrivé au refuge quand ma famille a changé de vie. Elle partait travailler à l’étranger et ne pouvait pas m’emmener. Elle m’a déposé elle-même, avec mon panier, ma balle préférée et un carnet de santé à jour.",
+        "Les premiers jours, je ne comprenais pas ce qui se passait : je tournais en rond et j’aboyais dès que les bénévoles partaient. Avec Sophie et l’éducatrice, j’apprends à attendre seul, un peu plus chaque semaine.",
+        "Ce que j’aime le plus, ce sont les longues balades et les jeux où il faut réfléchir. J’ai besoin de quelqu’un de patient, qui me laisse le temps de prendre mes repères.",
+      ],
+    },
   },
   {
     id: "biscotte", name: "Biscotte", age: "7 ans", kind: "Chien", place: "Chienne · Lille · 8 km", distance: 8, waiting: 14,
@@ -72,6 +82,14 @@ export const demoAnimals: Animal[] = [
       { label: "Énergie", level: 2, text: "Calme", icon: "zap", tone: "peche" },
       { label: "Rester seul", level: 3, text: "Quelques heures", icon: "clock", tone: "beurre" },
     ],
+    story: {
+      since: "14 mois", why: "Propriétaire entré en maison de retraite",
+      text: [
+        "J’ai partagé six belles années avec Madeleine, ma maîtresse. Quand elle est entrée en maison de retraite, personne dans sa famille ne pouvait me garder : c’est sa fille qui m’a confiée au refuge, en pleurant un peu.",
+        "Ici, on me trouve sage et câline, mais les familles passent souvent devant mon box sans s’arrêter : à mon âge, on attire moins les regards. Je suis propre, je marche bien en laisse et j’adore les siestes au soleil.",
+        "Je cherche un foyer calme, avec quelques petites promenades et beaucoup de caresses.",
+      ],
+    },
   },
   {
     id: "moka", name: "Moka", age: "7 ans", kind: "Chat", place: "Chat · Lyon 3e · 4 km", distance: 4,
@@ -83,6 +101,14 @@ export const demoAnimals: Animal[] = [
       { label: "Énergie", level: 2, text: "Calme", icon: "zap", tone: "peche" },
       { label: "Rester seul", level: 5, text: "Sans souci", icon: "clock", tone: "beurre" },
     ],
+    story: {
+      since: "3 mois", why: "Allergie dans la famille",
+      text: [
+        "J’ai vécu toute ma vie dans un appartement à Lyon, avec une famille qui m’aimait beaucoup. Quand le bébé est arrivé, on a découvert qu’il était allergique aux chats, et mes humains ont dû se résoudre à me confier aux Moustaches Solidaires.",
+        "Je suis un chat d’intérieur tranquille : je reste seul sans problème la journée, je dors beaucoup et je viens réclamer mes câlins le soir.",
+        "Un appartement me convient très bien, du moment qu’il y a une fenêtre pour regarder les oiseaux.",
+      ],
+    },
   },
   {
     id: "pistache", name: "Pistache et Noisette", age: "", kind: "Lapin", place: "Lapins en binôme · Villeurbanne",
@@ -94,6 +120,14 @@ export const demoAnimals: Animal[] = [
       { label: "Énergie", level: 3, text: "Moyenne", icon: "zap", tone: "peche" },
       { label: "Rester seuls", level: 4, text: "À deux, oui", icon: "clock", tone: "beurre" },
     ],
+    story: {
+      since: "5 mois", why: "Achetés sur un coup de cœur, puis abandonnés",
+      text: [
+        "Nous avons été achetés tout petits en animalerie, pour un anniversaire. Quelques mois plus tard, l’enfant ne s’intéressait plus à nous, et la famille nous a laissés dans un carton devant le refuge, avec un mot.",
+        "Nous avions une cage trop petite et nous ne connaissions que les granulés. Aujourd’hui, nous courons dans un enclos, nous mangeons du foin et des herbes fraîches, et nous ne nous quittons jamais.",
+        "Nous cherchons une famille qui nous adopte ensemble, avec de l’espace pour gambader.",
+      ],
+    },
   },
   {
     id: "nala", name: "Nala", age: "2 ans", kind: "Chat", place: "Chatte · Bron · 12 km", distance: 12,
@@ -105,6 +139,14 @@ export const demoAnimals: Animal[] = [
       { label: "Énergie", level: 4, text: "Élevée", icon: "zap", tone: "peche" },
       { label: "Rester seul", level: 3, text: "Quelques heures", icon: "clock", tone: "beurre" },
     ],
+    story: {
+      since: "4 mois", why: "Trouvée errante, sans puce",
+      text: [
+        "Un matin d’août, des voisins m’ont trouvée dans une cour d’immeuble, à Bron. J’étais maigre, sans collier et sans puce : personne ne m’a jamais réclamée.",
+        "Au refuge, on m’a soignée, vaccinée et stérilisée. J’ai repris des forces et beaucoup d’énergie : je grimpe partout et je joue jusqu’à tard le soir.",
+        "J’ai encore un peu peur des mains qui arrivent trop vite. Il me faut quelqu’un qui a déjà vécu avec un chat et qui saura me laisser venir.",
+      ],
+    },
   },
   {
     id: "kalou", name: "Kalou", age: "3 ans", kind: "Chien", place: "Chien · Guadeloupe",
@@ -122,6 +164,14 @@ export const demoAnimals: Animal[] = [
       { label: "Rester seul", level: 3, text: "Quelques heures", icon: "clock", tone: "beurre" },
     ],
     sponsorText: "Kalou, 3 ans, a été sorti de fourrière en Guadeloupe par Ti Chien Solidarité. Votre parrainage finance ses soins et son voyage vers sa future famille.",
+    story: {
+      since: "8 mois", why: "Errance, puis fourrière",
+      text: [
+        "Je suis né dans la rue, en Guadeloupe. J’ai grandi en suivant d’autres chiens, en cherchant à manger près des marchés. Un jour, la fourrière m’a attrapé.",
+        "Ti Chien Solidarité m’a sorti de là juste à temps. J’ai été soigné, vacciné, et j’ai découvert que les humains pouvaient être gentils, surtout les enfants qui viennent jouer avec moi.",
+        "Les familles qui adoptent ici sont rares : l’association organise mon voyage vers l’Hexagone dès qu’une famille m’attend.",
+      ],
+    },
   },
 ];
 
