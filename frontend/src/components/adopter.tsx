@@ -328,7 +328,7 @@ function Story({ animal }: { animal: Animal }) {
       {story ? (
         <>
           <dl className="grid grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] gap-2.5">
-            {[["Au refuge depuis", story.since], ["Pourquoi je suis là", story.why]].map(([label, value]) => <div key={label} className="rounded-2xl bg-creme p-3"><dt className="eyebrow !text-discret">{label}</dt><dd className="text-sm font-bold">{value}</dd></div>)}
+            {[["Au refuge depuis", story.since], ["Pourquoi je suis là", story.why]].filter(([, value]) => value).map(([label, value]) => <div key={label} className="rounded-2xl bg-creme p-3"><dt className="eyebrow !text-discret">{label}</dt><dd className="text-sm font-bold">{value}</dd></div>)}
           </dl>
           {story.text.map((paragraph) => <p key={paragraph} className="leading-relaxed">{paragraph}</p>)}
           <p className="hint">Raconté par l’équipe du refuge, à partir de ce qu’elle sait {de(animal.name)}.</p>
