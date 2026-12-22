@@ -1,9 +1,12 @@
-import { Body, Controller, Get, Headers, Param, Patch, Post, Query, Res, UnauthorizedException } from '@nestjs/common';
-import type { Response } from 'express';
+import { Body, Controller, Get, Headers, Param, Patch, Post, Query, Req, Res } from '@nestjs/common';
+import type { Request, Response } from 'express';
 import { AppService } from './app.service.js';
+import { RateLimiter } from './security.js';
 
 @Controller()
 export class AppController {
+  private readonly limiter = new RateLimiter();
+
   constructor(private readonly appService: AppService) {}
 
   @Get()
@@ -13,12 +16,12 @@ export class AppController {
 
   @Get('api/animals')
   getAnimals(@Query('limit') limit = '50') {
-    return this.appService.getAnimals(Math.min(Number(limit) || 50, 100));
+    return this.appService.getAnimals(this.readLimit(limit, 50, 100));
   }
 
   @Get('api/shelters')
   getShelters(@Query('limit') limit = '100') {
-    return this.appService.getShelters(Math.min(Number(limit) || 100, 500));
+    return this.appService.getShelters(this.readLimit(limit, 100, 500));
   }
 
   @Post('api/animals')
@@ -34,7 +37,7 @@ export class AppController {
       status?: string;
     },
   ) {
-    return this.appService.createAnimal(this.readSessionCookie(cookie), body);
+    return this.appService.createAnimal(this.readSessionCookie(cookie), body ?? {});
   }
 
   @Patch('api/animals/:id')
@@ -51,39 +54,36 @@ export class AppController {
       status?: string;
     },
   ) {
-    return this.appService.updateAnimal(this.readSessionCookie(cookie), id, body);
+    return this.appService.updateAnimal(this.readSessionCookie(cookie), id, body ?? {});
   }
 
   @Post('api/auth/register')
   async register(
+    @Req() request: Request,
     @Body() body: { name: string; email: string; password: string },
   ) {
-    try {
-      const user = await this.appService.register(body);
-      return { user };
-    } catch (error) {
-      throw new UnauthorizedException(error instanceof Error ? error.message : 'Inscription impossible');
-    }
+    this.limiter.hit(`register|${request.ip}`, 10);
+    return { user: await this.appService.register(body ?? {}) };
   }
 
   @Post('api/auth/login')
   async login(
+    @Req() request: Request,
     @Body() body: { email: string; password: string; role?: 'adopter' | 'shelter' },
     @Res({ passthrough: true }) response: Response,
   ) {
-    try {
-      const result = await this.appService.login(body.email, body.password, body.role);
-      response.cookie('petmatch_session', result.token, {
-        httpOnly: true,
-        sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
-        secure: process.env.NODE_ENV === 'production',
-        maxAge: 30 * 24 * 60 * 60 * 1000,
-        path: '/',
-      });
-      return { user: result.user };
-    } catch (error) {
-      throw new UnauthorizedException(error instanceof Error ? error.message : 'Connexion impossible');
-    }
+    const email = String(body?.email ?? '').trim().toLowerCase().slice(0, 254);
+    this.limiter.hit(`login|${request.ip}`, 40);
+    this.limiter.hit(`login|${request.ip}|${email}`, 10);
+    const result = await this.appService.login(email, body?.password, body?.role);
+    response.cookie('petmatch_session', result.token, {
+      httpOnly: true,
+      sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
+      secure: process.env.NODE_ENV === 'production',
+      maxAge: 30 * 24 * 60 * 60 * 1000,
+      path: '/',
+    });
+    return { user: result.user };
   }
 
   @Post('api/auth/logout')
@@ -108,7 +108,7 @@ export class AppController {
     @Headers('cookie') cookie: string | undefined,
     @Body() body: { animalId: string; message?: string; compatibilityScore?: number },
   ) {
-    return this.appService.createApplicationFromToken(this.readSessionCookie(cookie), body);
+    return this.appService.createApplicationFromToken(this.readSessionCookie(cookie), body ?? {});
   }
 
   @Get('api/applications')
@@ -125,9 +125,14 @@ export class AppController {
     return this.appService.updateApplicationStatus(
       this.readSessionCookie(cookie),
       id,
-      body.status,
-      body.internalNote,
+      body?.status,
+      body?.internalNote,
     );
+  }
+
+  private readLimit(value: string, fallback: number, max: number) {
+    const limit = Number.parseInt(value, 10);
+    return Number.isFinite(limit) ? Math.min(Math.max(limit, 1), max) : fallback;
   }
 
   private readSessionCookie(cookie?: string) {
