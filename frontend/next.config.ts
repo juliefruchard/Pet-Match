@@ -23,6 +23,9 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   poweredByHeader: false,
+  // Pas de fichier AGENTS.md généré à chaque `next dev`.
+  agentRules: false,
+  experimental: { agentUpgrade: false },
   async headers() {
     return [
       {

@@ -1,5 +1,5 @@
 // Changer ce nom supprime les anciens caches, qui contenaient des réponses privées.
-const CACHE_NAME = "petmatch-v2";
+const CACHE_NAME = "petmatch-v3";
 const APP_SHELL = ["/", "/manifest.webmanifest", "/icon.svg"];
 const PUBLIC_API = ["/api/animals", "/api/shelters"];
 
