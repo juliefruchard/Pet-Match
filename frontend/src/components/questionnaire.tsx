@@ -18,6 +18,10 @@ const or = (value: string, prefix = "") => (value ? [`${prefix}${value}`] : []);
 
 /** Résumé lisible de chaque étape, utilisé dans le bilan. */
 function summary(a: Answers): string[][] {
+  return fullSummary(a).map((items, index) => (a.steps.includes(index + 1) ? items : []));
+}
+
+function fullSummary(a: Answers): string[][] {
   const floor = a.floor === 0 ? "rez-de-chaussée" : a.floor === 1 ? "1er étage" : `${a.floor}e étage`;
   return [
     [...or(a.housing && (a.housing === "Un appartement" ? `Appartement, ${floor}${a.lift ? ", ascenseur" : ""}` : a.housing)), ...or(a.surface), ...a.outside, ...or(a.lease, "Animaux autorisés : ")],
@@ -31,7 +35,7 @@ function summary(a: Answers): string[][] {
 
 /** Résumé joint aux demandes : le budget exact n'est jamais transmis. */
 export function summaryForShelter(a: Answers) {
-  if (!a.done) return "";
+  if (!a.steps.length) return "";
   const parts = summary(a);
   parts[4] = parts[4].slice(1);
   return parts.map((items, index) => (items.length ? `${steps[index].name} : ${items.join(", ")}` : "")).filter(Boolean).join("\n");
@@ -62,18 +66,19 @@ function Shell({ children }: { children: ReactNode }) {
   );
 }
 
-function Stepbar({ current }: { current: number }) {
+function Stepbar({ current, done }: { current: number; done: number[] }) {
   return (
     <nav aria-label="Étapes du questionnaire" className="card self-start !p-4">
       <ol className="flex gap-1 lg:flex-col">
         {steps.map((step, index) => {
           const number = index + 1;
           const active = number === current;
+          const validated = done.includes(number) && !active;
           return (
             <li key={step.name} className="flex-1">
               <a href={`#/questionnaire/${number}`} className="side-link justify-center !px-0 lg:justify-start lg:!px-2.5" aria-current={active ? "step" : undefined}>
-                <span className={`grid size-6 flex-none place-items-center rounded-full text-xs font-bold ${active ? "bg-myrtille text-white" : number < current ? "bg-sauge text-white" : "bg-creux"}`}>
-                  {number < current ? <><Icon name="check" size={14} /><span className="sr-only">Fait :</span></> : number}
+                <span className={`grid size-6 flex-none place-items-center rounded-full text-xs font-bold ${active ? "bg-myrtille text-white" : validated ? "bg-sauge text-white" : "bg-creux"}`}>
+                  {validated ? <><Icon name="check" size={14} /><span className="sr-only">Fait :</span></> : number}
                 </span>
                 <span className="sr-only lg:not-sr-only">{step.name}</span>
               </a>
@@ -81,7 +86,7 @@ function Stepbar({ current }: { current: number }) {
           );
         })}
       </ol>
-      <p className="hint mt-2 lg:px-2.5">{current > 6 ? "Questionnaire terminé ✓" : `≈ ${steps[current - 1].minutes} min restantes`}</p>
+      <p className="hint mt-2 lg:px-2.5">{done.length === 6 ? "Questionnaire terminé ✓" : current > 6 ? `${6 - done.length} étape${done.length === 5 ? "" : "s"} à compléter` : `≈ ${steps[current - 1].minutes} min restantes`}</p>
     </nav>
   );
 }
@@ -288,7 +293,7 @@ function Review() {
             </ul>
           </section>
         ))}
-        {answers.outing < 90 && <Callout tone="beurre" title="Un point à discuter"><p>Les chiens très sportifs demanderont plus que {duration(answers.outing)} par jour. Ils restent visibles, marqués « à discuter ».</p></Callout>}
+        {answers.steps.includes(2) && answers.outing < 90 && <Callout tone="beurre" title="Un point à discuter"><p>Les chiens très sportifs demanderont plus que {duration(answers.outing)} par jour. Ils restent visibles, marqués « à discuter ».</p></Callout>}
         <Callout tone="ciel" icon="lock" title="Confidentialité"><p>Le refuge ne voit jamais votre budget exact : ce montant n’est pas joint à vos demandes.</p></Callout>
       </div>
     </>
@@ -303,14 +308,17 @@ export function Questionnaire({ part, animals }: { part?: string; animals: Anima
   const step = review ? 7 : Math.min(Math.max(Number(part) || 1, 1), 6);
 
   function next() {
-    if (step === 6) answersStore.set({ done: true });
+    if (!review) {
+      const done = [...new Set([...answers.steps, step])];
+      answersStore.set({ steps: done, done: done.length === 6 });
+    }
     go(review ? "rencontres" : step === 6 ? "questionnaire/bilan" : `questionnaire/${step + 1}`);
   }
 
   return (
     <Shell>
       <div className="mx-auto grid max-w-[75rem] gap-6 px-6 py-6 lg:grid-cols-[14.5rem_1fr_18.5rem] lg:gap-8 lg:py-10">
-        <Stepbar current={step} />
+        <Stepbar current={step} done={answers.steps} />
         <main id="main-content" tabIndex={-1} className="min-w-0">
           <form className="flex flex-col gap-7" onSubmit={(event) => { event.preventDefault(); next(); }}>
             {review ? <Review /> : (

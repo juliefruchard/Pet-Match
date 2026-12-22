@@ -46,6 +46,8 @@ export function useStore<T extends object>(store: Store<T>) {
 
 export type Answers = {
   done: boolean;
+  /** Étapes validées : les autres valeurs ne sont que des réglages par défaut. */
+  steps: number[];
   housing: string; floor: number; lift: boolean; surface: string; outside: string[]; lease: string;
   outing: number; absence: number; remote: string; rhythm: string; activities: string[];
   adults: number; kids: number; kidsAge: string[]; pets: string[]; visits: boolean; allergies: string; mood: string;
@@ -56,6 +58,7 @@ export type Answers = {
 
 export const answersStore = persisted<Answers>("petmatch.answers", {
   done: false,
+  steps: [],
   housing: "", floor: 0, lift: false, surface: "", outside: [], lease: "",
   outing: 30, absence: 6, remote: "", rhythm: "", activities: [],
   adults: 1, kids: 0, kidsAge: [], pets: [], visits: false, allergies: "", mood: "",

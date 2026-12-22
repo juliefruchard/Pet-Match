@@ -73,10 +73,10 @@ function useGap(animal: Animal) {
   const answers = useStore(answersStore);
   if (!animal.outing) return null;
   return {
-    you: answers.done ? `${duration(answers.outing)} par jour` : "à renseigner",
+    you: answers.steps.includes(2) ? `${duration(answers.outing)} par jour` : "à renseigner",
     need: `environ ${duration(animal.outing)}`,
-    known: answers.done,
-    short: !answers.done || answers.outing < animal.outing,
+    known: answers.steps.includes(2),
+    short: !answers.steps.includes(2) || answers.outing < animal.outing,
   };
 }
 
@@ -324,7 +324,7 @@ export function AnimalSheet({ animal }: { animal: Animal }) {
   const compare: Array<{ label: string; ok: boolean; you: string; need: string }> = gap ? [
     { label: "Sorties", ok: !gap.short, you: gap.you, need: `${duration(animal.outing ?? 0)} / jour` },
     { label: "Logement", ok: true, you: answers.housing || "à renseigner", need: "Appartement possible" },
-    { label: "Foyer", ok: true, you: answers.done ? `${answers.adults} adulte${answers.adults > 1 ? "s" : ""}, ${answers.kids ? `${answers.kids} enfant${answers.kids > 1 ? "s" : ""}` : "sans enfant"}` : "à renseigner", need: "Enfants dès 8 ans" },
+    { label: "Foyer", ok: true, you: answers.steps.includes(3) ? `${answers.adults} adulte${answers.adults > 1 ? "s" : ""}, ${answers.kids ? `${answers.kids} enfant${answers.kids > 1 ? "s" : ""}` : "sans enfant"}` : "à renseigner", need: "Enfants dès 8 ans" },
   ] : [];
 
   return (
@@ -505,13 +505,14 @@ export function Request({ animal }: { animal: Animal }) {
           <Callout tone="ciel" title="Réponse habituelle sous 3 jours"><p>Vous suivez l’avancement dans « Mon adoption ».</p></Callout>
         </aside>
         <div className="flex flex-col gap-6">
+          {isDemo(animal.id) && <Callout tone="beurre" title={`${animal.name} est un animal d’exemple`}><p>Cette demande ne sera pas envoyée : elle sert à découvrir le parcours. Les animaux des refuges partenaires reçoivent, eux, une vraie demande.</p></Callout>}
           {gap?.short && <RadioCards legend="Comment couvrir l’écart sur les sorties ?" hint={`${animal.name} a besoin d’${gap.need} par jour. Vous : ${gap.you}.`} value={solution} onChange={setSolution} options={["Un promeneur certaines semaines", "Une garderie canine le mercredi", "Je réorganise mes horaires", "Je préfère en parler avec le refuge"].map((label) => ({ label }))} />}
           <Segmented legend={`Comment rencontrer ${animal.name} ?`} options={same("Au refuge", "En visio d’abord")} value={place} onChange={setPlace} />
           <Chips legend="Vos disponibilités" hint="Plusieurs réponses possibles." options={["Mer. après-midi", "Sam. matin", "Sam. après-midi", "Dim. matin", "En semaine après 18 h"]} value={slots} onChange={setSlots} />
           <TextArea label="Un mot pour le refuge" value={note} onChange={setNote} placeholder={`Ce qui vous touche chez ${animal.name}, votre quotidien…`} />
           <label className="flex items-start gap-3 text-[0.9375rem]"><input type="checkbox" className="check" required checked={agreed} onChange={(event) => setAgreed(event.target.checked)} />Je comprends que le refuge reste décisionnaire et qu’un refus sera toujours expliqué.</label>
           <ErrorText>{error}</ErrorText>
-          <div className="actions"><button type="submit" className="btn btn-main" disabled={pending}>{pending ? "Envoi en cours…" : "Envoyer ma demande"}</button></div>
+          <div className="actions"><button type="submit" className="btn btn-main" disabled={pending}>{pending ? "Envoi en cours…" : isDemo(animal.id) ? "Continuer (exemple)" : "Envoyer ma demande"}</button></div>
         </div>
       </form>
     </AdopterShell>
@@ -608,15 +609,16 @@ export function Followup() {
   const [topics, setTopics] = useState<string[]>([]);
   const [help, setHelp] = useState("");
   const stages = [
-    { day: "J+3", name: "Premiers jours", detail: "Répondu le 10 décembre · « Il explore tout ! »", className: "tinted tone-sauge" },
+    { day: "J+3", name: "Premiers jours", detail: "Répondu le 15 décembre · « Il explore tout ! »", className: "tinted tone-sauge" },
     { day: "J+21", name: "Trois semaines", detail: report ? "Répondu, merci !" : "À remplir · 3 minutes", className: report ? "tinted tone-sauge" : "tinted tone-myrtille ring-2 ring-myrtille" },
-    { day: "J+90", name: "Trois mois", detail: "Le 5 mars 2027", className: "bg-creux text-discret" },
+    { day: "J+90", name: "Trois mois", detail: "Le 12 mars 2027", className: "bg-creux text-discret" },
   ];
   return (
     <AdopterShell tab="adoption">
       <AdoptionTabs value="adoption/suivi" />
       <Example />
-      <div className="flex items-center gap-4"><Illustration label="Oslo" mini className="!size-18" /><div><p className="eyebrow">Mon adoption</p><h1 className="title !text-2xl lg:!text-4xl">Oslo est chez vous depuis 18 jours.</h1></div></div>
+      <p className="hint">Aperçu : ce suivi démarre le jour où l’adoption est signée (ici, le 12 décembre).</p>
+      <div className="flex items-center gap-4"><Illustration label="Oslo" mini className="!size-18" /><div><p className="eyebrow">Mon adoption</p><h1 className="title !text-2xl lg:!text-4xl">Oslo est chez vous depuis 21 jours.</h1></div></div>
       <div className="grid gap-5 lg:grid-cols-[5fr_3fr] lg:items-start lg:gap-8">
         <div className="flex flex-col gap-5">
           <section className="card"><h2 className="mb-3 text-xl">Votre suivi</h2>
