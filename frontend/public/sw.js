@@ -1,5 +1,7 @@
-const CACHE_NAME = "petmatch-v1";
+// Changer ce nom supprime les anciens caches, qui contenaient des réponses privées.
+const CACHE_NAME = "petmatch-v2";
 const APP_SHELL = ["/", "/manifest.webmanifest", "/icon.svg"];
+const PUBLIC_API = ["/api/animals", "/api/shelters"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(APP_SHELL)));
@@ -16,14 +18,27 @@ self.addEventListener("activate", (event) => {
 });
 
 self.addEventListener("fetch", (event) => {
-  if (event.request.method !== "GET") return;
+  const { request } = event;
+  if (request.method !== "GET") return;
+
+  const url = new URL(request.url);
+  if (url.origin !== self.location.origin) return;
+  // Session et candidatures : données personnelles, jamais conservées sur l'appareil.
+  if (url.pathname.startsWith("/api/") && !PUBLIC_API.includes(url.pathname)) return;
+
   event.respondWith(
-    fetch(event.request)
+    fetch(request)
       .then((response) => {
-        const copy = response.clone();
-        caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
+        if (response.ok) {
+          const copy = response.clone();
+          event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.put(request, copy)));
+        }
         return response;
       })
-      .catch(() => caches.match(event.request).then((cached) => cached || caches.match("/"))),
+      .catch(async () => {
+        const cached = await caches.match(request);
+        if (cached) return cached;
+        return (request.mode === "navigate" && (await caches.match("/"))) || Response.error();
+      }),
   );
 });

@@ -1,22 +1,14 @@
-import { neon } from "@neondatabase/serverless";
 import { NextResponse } from "next/server";
-
+import { getSql } from "@/lib/server/auth";
+import { handle, readLimit } from "@/lib/server/http";
 
 export async function GET(request: Request) {
-  if (!process.env.DATABASE_URL) {
-    return NextResponse.json({ error: "Database not configured" }, { status: 503 });
-  }
-
-  const sql = neon(process.env.DATABASE_URL);
-  const limit = Math.min(
-    Math.max(Number(new URL(request.url).searchParams.get("limit") ?? "100"), 1),
-    500,
-  );
-  const shelters = await sql`
-    SELECT * FROM shelters
-    ORDER BY updated_at DESC
-    LIMIT ${limit}
-  `;
-
-  return NextResponse.json(shelters);
+  return handle(async () => {
+    const shelters = await getSql()`
+      SELECT * FROM shelters
+      ORDER BY updated_at DESC
+      LIMIT ${readLimit(request, 100, 500)}
+    `;
+    return NextResponse.json(shelters);
+  });
 }

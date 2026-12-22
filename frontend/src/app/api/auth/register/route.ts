@@ -1,41 +1,37 @@
-import { neon } from "@neondatabase/serverless";
-import { randomUUID, scryptSync, randomBytes } from "node:crypto";
-import { NextResponse } from "next/server";
+import { randomUUID } from "node:crypto";
+import { NextRequest } from "next/server";
+import { getSql, hashPassword, PASSWORD_MAX, PASSWORD_MIN, startSession } from "@/lib/server/auth";
+import { assertSameOrigin, handle, HttpError, privateJson, readJson, text } from "@/lib/server/http";
+import { clientIp, rateLimit } from "@/lib/server/rate-limit";
 
+export async function POST(request: NextRequest) {
+  return handle(async () => {
+    assertSameOrigin(request);
+    const body = await readJson(request);
+    const name = text(body.name, 80, "Prénom");
+    const email = text(body.email, 254, "Adresse e-mail").toLowerCase();
+    const password = typeof body.password === "string" ? body.password : "";
 
-export async function POST(request: Request) {
-  if (!process.env.DATABASE_URL) {
-    return NextResponse.json({ error: "Database not configured" }, { status: 503 });
-  }
+    if (!name) throw new HttpError(400, "Indiquez votre prénom");
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      throw new HttpError(400, "Indiquez une adresse e-mail valide");
+    }
+    if (password.length < PASSWORD_MIN || password.length > PASSWORD_MAX) {
+      throw new HttpError(
+        400,
+        `Le mot de passe doit contenir entre ${PASSWORD_MIN} et ${PASSWORD_MAX} caractères`,
+      );
+    }
+    await rateLimit("register-ip", clientIp(request), 10);
 
-  const body = await request.json();
-  const name = String(body.name ?? "").trim();
-  const email = String(body.email ?? "").trim().toLowerCase();
-  const password = String(body.password ?? "");
-  const role = "adopter";
-
-  if (!name || !email.includes("@") || password.length < 8) {
-    return NextResponse.json({ message: "Informations d'inscription invalides" }, { status: 400 });
-  }
-
-  const salt = randomBytes(16).toString("hex");
-  const hash = scryptSync(password, salt, 64).toString("hex");
-  const sql = neon(process.env.DATABASE_URL);
-
-  try {
-    await sql`
+    const users = await getSql()`
       INSERT INTO users (id, name, email, password_hash, role)
-      VALUES (${randomUUID()}, ${name}, ${email}, ${`scrypt$${salt}$${hash}`}, ${role})
+      VALUES (${randomUUID()}, ${name}, ${email}, ${await hashPassword(password)}, 'adopter')
       ON CONFLICT (email) DO NOTHING
+      RETURNING id,name,email,role,created_at
     `;
-  } catch {
-    return NextResponse.json({ message: "Inscription impossible" }, { status: 500 });
-  }
+    if (!users.length) throw new HttpError(409, "Cet e-mail est déjà utilisé");
 
-  const users = await sql`SELECT id,name,email,role,created_at FROM users WHERE email=${email}`;
-  if (!users.length) {
-    return NextResponse.json({ message: "Cet e-mail est déjà utilisé" }, { status: 409 });
-  }
-
-  return NextResponse.json({ user: users[0] }, { status: 201 });
+    return startSession(users[0].id, privateJson({ user: users[0] }, 201));
+  });
 }
