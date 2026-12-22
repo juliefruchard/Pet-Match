@@ -52,6 +52,9 @@ export class AppController {
       ageText?: string;
       description?: string;
       status?: string;
+      story?: string | null;
+      arrivalReason?: string | null;
+      arrivedOn?: string | null;
     },
   ) {
     return this.appService.updateAnimal(this.readSessionCookie(cookie), id, body ?? {});

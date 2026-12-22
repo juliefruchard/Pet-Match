@@ -9,7 +9,7 @@ import {
 import { DatabaseService } from './database.service.js';
 import * as argon2 from 'argon2';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
-import { optionalText, requiredText } from './security.js';
+import { optionalPastDate, optionalText, requiredText } from './security.js';
 
 const PASSWORD_MIN = 8;
 const PASSWORD_MAX = 128;
@@ -92,15 +92,24 @@ export class AppService {
       ageText?: string;
       description?: string;
       status?: string;
+      story?: string | null;
+      arrivalReason?: string | null;
+      arrivedOn?: string | null;
     },
   ) {
     const user = await this.requireShelter(token);
+    // Histoire : un champ absent est conservé, un champ vide est effacé.
+    const arrivedOn = optionalPastDate(input.arrivedOn, "Date d'arrivée");
     const result = await this.database.pool.query(
       `UPDATE animals SET
          name=COALESCE($1,name), species=COALESCE($2,species),
          breed=COALESCE($3,breed), sex=COALESCE($4,sex),
          age_text=COALESCE($5,age_text), description=COALESCE($6,description),
-         status=COALESCE($7,status), updated_at=NOW()
+         status=COALESCE($7,status),
+         story=CASE WHEN $10::boolean THEN $11 ELSE story END,
+         arrival_reason=CASE WHEN $12::boolean THEN $13 ELSE arrival_reason END,
+         arrived_on=CASE WHEN $14::boolean THEN $15::date ELSE arrived_on END,
+         updated_at=NOW()
        WHERE id=$8 AND shelter_id=$9
        RETURNING *`,
       [
@@ -110,6 +119,12 @@ export class AppService {
         optionalText(input.status, 40, 'Statut'),
         id,
         user.shelter_id,
+        input.story !== undefined,
+        optionalText(input.story, 3000, 'Histoire'),
+        input.arrivalReason !== undefined,
+        optionalText(input.arrivalReason, 120, "Raison de l'arrivée"),
+        arrivedOn !== undefined,
+        arrivedOn ?? null,
       ],
     );
     if (!result.rows[0]) throw new NotFoundException('Animal introuvable');

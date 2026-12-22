@@ -181,6 +181,29 @@ export const isDemo = (id: string) => demoAnimals.some((animal) => animal.id ===
  * Animal venant de la base. Les données que le refuge n'a pas fournies restent
  * vides : aucun score ni caractère n'est inventé.
  */
+/** Durée depuis une date AAAA-MM-JJ, en mots : « 3 semaines », « 6 mois », « 2 ans ». */
+export function sinceText(date: string, now = new Date()) {
+  const start = new Date(`${date.slice(0, 10)}T00:00:00`);
+  if (Number.isNaN(start.getTime())) return "";
+  const days = Math.max(0, Math.floor((now.getTime() - start.getTime()) / 86_400_000));
+  const months = (now.getFullYear() - start.getFullYear()) * 12 + now.getMonth() - start.getMonth() - (now.getDate() < start.getDate() ? 1 : 0);
+  if (months >= 24) return `${Math.floor(months / 12)} ans`;
+  if (months >= 1) return `${months} mois`;
+  if (days >= 14) return `${Math.floor(days / 7)} semaines`;
+  if (days >= 2) return `${days} jours`;
+  return "quelques jours";
+}
+
+/** Histoire enregistrée par le refuge : paragraphes séparés par une ligne vide. */
+function storyFrom(row: Record<string, unknown>): Animal["story"] {
+  const value = (key: string) => (typeof row[key] === "string" ? (row[key] as string).trim() : "");
+  const text = value("story").split(/\n\s*\n/).map((part) => part.replace(/\s+/g, " ").trim()).filter(Boolean);
+  const arrived = value("arrived_date") || value("arrived_on");
+  const since = arrived && sinceText(arrived);
+  const why = value("arrival_reason");
+  return text.length || since || why ? { text, since, why } : undefined;
+}
+
 export function fromApi(row: Record<string, unknown>): Animal {
   const text = (key: string) => (typeof row[key] === "string" ? (row[key] as string).trim() : "");
   const city = text("shelter_city") || text("city");
@@ -194,6 +217,7 @@ export function fromApi(row: Record<string, unknown>): Animal {
     description: [kind, text("sex"), text("breed")].filter(Boolean).join(" · "),
     shelter: [text("shelter_name") || "Refuge partenaire", city].filter(Boolean).join(", "),
     quote: text("description") || undefined,
+    story: storyFrom(row),
     tags: [], traits: [], facts: [], gauges: [], living: [],
   };
 }

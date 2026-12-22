@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactNode, useEffect, useState } from "react";
+import { type FormEvent, type ReactNode, useEffect, useState } from "react";
 import { Avatar } from "./adopter";
 import { sendJson } from "./api";
 import { duration, type Tone } from "./data";
@@ -168,6 +168,95 @@ function Candidates() {
   );
 }
 
+type ShelterAnimal = { id: string; name: string; species: string; age_text: string | null; story: string | null; arrival_reason: string | null; arrived_on: string | null };
+const reasons = ["Abandon", "Trouvé errant", "Sorti de fourrière", "Décès ou hospitalisation du propriétaire", "Déménagement", "Allergie dans la famille", "Saisie ou maltraitance", "Né au refuge"];
+
+/** Le refuge raconte l'histoire de ses vrais animaux, enregistrée en base. */
+function AnimalStories() {
+  const [animals, setAnimals] = useState<ShelterAnimal[] | null>(null);
+  const [id, setId] = useState("");
+  const [story, setStory] = useState("");
+  const [reason, setReason] = useState("");
+  const [arrivedOn, setArrivedOn] = useState("");
+  const [status, setStatus] = useState("");
+  const [error, setError] = useState("");
+  const [pending, setPending] = useState(false);
+  const [today] = useState(() => new Date().toISOString().slice(0, 10));
+
+  function choose(list: ShelterAnimal[], next: string) {
+    const animal = list.find((item) => item.id === next);
+    setId(next);
+    setStory(animal?.story ?? "");
+    setReason(animal?.arrival_reason ?? "");
+    setArrivedOn(animal?.arrived_on ?? "");
+    setStatus("");
+  }
+
+  useEffect(() => {
+    fetch("/api/shelter/animals")
+      .then(async (response) => {
+        const payload = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(payload.message ?? "Vos animaux n’ont pas pu être chargés.");
+        return payload as ShelterAnimal[];
+      })
+      .then((list) => { setAnimals(list); if (list[0]) choose(list, list[0].id); })
+      .catch((failure: Error) => { setAnimals([]); setError(failure.message); });
+  }, []);
+
+  async function save(event: FormEvent) {
+    event.preventDefault();
+    setError("");
+    setStatus("");
+    setPending(true);
+    const result = await sendJson(`/api/animals/${encodeURIComponent(id)}/story`, { story, arrivalReason: reason, arrivedOn }, "PATCH");
+    setPending(false);
+    if (result.error) return setError(result.error);
+    setAnimals((list) => list?.map((item) => (item.id === id ? { ...item, story: story.trim() || null, arrival_reason: reason.trim() || null, arrived_on: arrivedOn || null } : item)) ?? null);
+    setStatus("Histoire enregistrée : elle apparaît sur la fiche de l’animal.");
+  }
+
+  const animal = animals?.find((item) => item.id === id);
+  return (
+    <section className="card flex flex-col gap-5" aria-labelledby="histoires">
+      <div>
+        <h2 id="histoires" className="text-xl">Raconter l’histoire de vos animaux</h2>
+        <p className="hint mt-1">Son passé, la raison de son arrivée, l’endroit où il a été trouvé : ce récit s’affiche sur sa fiche, dans l’encart « Mon histoire ».</p>
+      </div>
+      {animals === null ? <p role="status" className="hint">Chargement de vos animaux…</p> : !animals.length ? (
+        error ? <ErrorText>{error}</ErrorText> : <p className="hint">Aucun animal n’est encore rattaché à votre refuge.</p>
+      ) : (
+        <form className="flex flex-col gap-5" onSubmit={save}>
+          <label className="font-semibold">Animal
+            <select className="field mt-2 font-normal" value={id} onChange={(event) => choose(animals, event.target.value)}>
+              {animals.map((item) => <option key={item.id} value={item.id}>{item.name} · {item.species}{item.story ? " · histoire racontée" : ""}</option>)}
+            </select>
+          </label>
+          <div className="grid gap-5 sm:grid-cols-2">
+            <label className="font-semibold">Pourquoi il est au refuge
+              <input type="text" list="raisons-arrivee" maxLength={120} className="field mt-2 font-normal" placeholder="Abandon, trouvé errant, fourrière…" value={reason} onChange={(event) => setReason(event.target.value)} />
+              <datalist id="raisons-arrivee">{reasons.map((item) => <option key={item} value={item} />)}</datalist>
+            </label>
+            <label className="font-semibold">Arrivé au refuge le
+              <input type="date" max={today} min="1990-01-01" className="field mt-2 font-normal" value={arrivedOn} onChange={(event) => setArrivedOn(event.target.value)} />
+            </label>
+          </div>
+          <TextArea
+            label={`Son histoire, à la première personne${animal ? ` : ${animal.name}` : ""}`}
+            hint="Écrivez au « je » : d’où il vient, dans quelles conditions il a été trouvé ou confié, ce qu’il aime aujourd’hui. Laissez une ligne vide entre deux paragraphes."
+            placeholder="J’ai été trouvé un matin d’hiver près d’une gare…" max={3000} value={story} onChange={setStory}
+          />
+          <ErrorText>{error}</ErrorText>
+          <Status>{status}</Status>
+          <div className="flex flex-wrap items-center gap-4">
+            <button type="submit" className="btn btn-main" disabled={pending || !id}>{pending ? "Enregistrement…" : "Enregistrer son histoire"}</button>
+            {animal && <a href={`#/fiche/${animal.id}`} className="link" onClick={(event) => { event.preventDefault(); window.location.hash = `/fiche/${animal.id}`; window.location.reload(); }}>Voir sa fiche</a>}
+          </div>
+        </form>
+      )}
+    </section>
+  );
+}
+
 const energies = ["Très calme", "Calme", "Moyenne", "Élevée", "Très élevée"];
 
 function AnimalForm() {
@@ -181,6 +270,7 @@ function AnimalForm() {
   return (
     <form className="flex flex-col gap-5 lg:gap-6" onSubmit={(event) => { event.preventDefault(); setStatus("Aperçu mis à jour. L’enregistrement dans la base n’est pas encore branché."); }}>
       <div className="flex flex-wrap items-end justify-between gap-4"><Heading eyebrow="Animaux · Fiche" title="Oslo, ce dont il a besoin." /><div className="w-full lg:hidden"><p className="mb-2 flex justify-between gap-2 text-sm font-bold">Fiche complète à 85 %<span className="font-medium text-peche">Manque : chats</span></p><Bar value={85} tone="sauge" /></div><button type="submit" className="btn btn-main hidden lg:inline-flex">Publier les modifications</button></div>
+      <Example />
       <Status>{status}</Status>
       <div className="grid gap-5 lg:grid-cols-[5fr_3fr] lg:items-start">
         <div className="flex flex-col gap-5">
@@ -223,7 +313,7 @@ export function Shelter({ section = "" }: { section?: string }) {
   const list = lists[section];
   let content: ReactNode;
   if (section === "candidatures") content = <Candidates />;
-  else if (section === "animaux") content = <AnimalForm />;
+  else if (section === "animaux") content = <><AnimalForm /><AnimalStories /></>;
   else if (section === "parametres") content = <><Heading title="Paramètres" /><Settings /></>;
   else if (section === "plus") content = <><Heading title="Plus" /><div className="card">{sections.slice(4).map((item) => <Row key={item.id} icon={item.icon} tone="myrtille" title={item.label} href={path(item.id)} />)}</div></>;
   else if (list) content = <><span className="lg:hidden">{section !== "agenda" && <Back href="#/refuge/plus">Plus</Back>}</span><Heading title={shelterTitle(section)}>{list.text}</Heading><Example /><ul className="card divide-y divide-trait !py-2">{list.rows.map(([icon, title, detail, tone, label]) => <li key={title} className="flex flex-wrap items-center gap-2 py-2"><span className="flex-1"><Row icon={icon} tone={tone} title={title} detail={detail} /></span><Pill tone={tone}>{label}</Pill></li>)}</ul></>;

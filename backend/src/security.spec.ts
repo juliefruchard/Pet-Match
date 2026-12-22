@@ -4,7 +4,7 @@ import request from 'supertest';
 import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
 import { DatabaseService } from './database.service.js';
-import { appOptions, configureSecurity } from './security.js';
+import { appOptions, configureSecurity, optionalPastDate } from './security.js';
 
 type Row = Record<string, unknown>;
 
@@ -97,5 +97,20 @@ describe('Sécurité de l’API', () => {
     const response = await request(app.getHttpServer()).get('/').expect(200);
     expect(response.headers['x-content-type-options']).toBe('nosniff');
     expect(response.headers['x-powered-by']).toBeUndefined();
+  });
+});
+
+describe('optionalPastDate', () => {
+  it('accepte une date passée et distingue absent, vide et rempli', () => {
+    expect(optionalPastDate(undefined, 'Date')).toBeUndefined();
+    expect(optionalPastDate('', 'Date')).toBeNull();
+    expect(optionalPastDate(null, 'Date')).toBeNull();
+    expect(optionalPastDate('2026-06-15', 'Date')).toBe('2026-06-15');
+  });
+
+  it('refuse les dates invalides, futures ou trop anciennes', () => {
+    for (const value of ['2026-02-30', '15/06/2026', 'hier', 42, '2999-01-01', '1980-01-01']) {
+      expect(() => optionalPastDate(value, 'Date')).toThrow();
+    }
   });
 });

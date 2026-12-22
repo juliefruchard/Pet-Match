@@ -29,6 +29,13 @@ async function initialize() {
       updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
   `);
+  // Histoire de l'animal : jamais écrasée par la synchronisation.
+  await pool.query(`
+    ALTER TABLE animals
+      ADD COLUMN IF NOT EXISTS story TEXT,
+      ADD COLUMN IF NOT EXISTS arrival_reason TEXT,
+      ADD COLUMN IF NOT EXISTS arrived_on DATE;
+  `);
 }
 
 async function syncGovernmentShelters() {
