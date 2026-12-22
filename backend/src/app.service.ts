@@ -47,6 +47,7 @@ export class AppService {
   ) {
     const user = await this.getSession(token);
     if (!user || user.role !== 'shelter') throw new Error('Accès refuge requis');
+    if (!user.shelter_id) throw new Error('Compte refuge non rattache à une structure');
     if (!input.name?.trim() || !input.species?.trim()) {
       throw new Error('Le prénom et l’espèce sont obligatoires');
     }
@@ -92,6 +93,7 @@ export class AppService {
   ) {
     const user = await this.getSession(token);
     if (!user || user.role !== 'shelter') throw new Error('Accès refuge requis');
+    if (!user.shelter_id) throw new Error('Compte refuge non rattache à une structure');
     await this.database.pool.query(
       `UPDATE animals SET
          name=COALESCE($1,name), species=COALESCE($2,species),
@@ -119,21 +121,19 @@ export class AppService {
     name: string;
     email: string;
     password: string;
-    role: 'adopter' | 'shelter';
+    role?: 'adopter' | 'shelter';
   }) {
     if (!input.name?.trim() || !input.email?.includes('@') || input.password?.length < 8) {
       throw new Error('Informations d’inscription invalides');
     }
-    if (!['adopter', 'shelter'].includes(input.role)) {
-      throw new Error('Rôle utilisateur invalide');
-    }
+    const role = 'adopter';
     const passwordHash = await argon2.hash(input.password);
     const id = randomUUID();
     await this.database.pool.query(
       `INSERT INTO users (id, name, email, password_hash, role)
        VALUES ($1,$2,$3,$4,$5)
        ON CONFLICT (email) DO NOTHING`,
-      [id, input.name.trim(), input.email.trim().toLowerCase(), passwordHash, input.role],
+      [id, input.name.trim(), input.email.trim().toLowerCase(), passwordHash, role],
     );
     const user = await this.database.pool.query(
       `SELECT id,name,email,role,shelter_id,created_at FROM users WHERE email=$1`,
@@ -154,7 +154,7 @@ export class AppService {
     return token;
   }
 
-  async login(email: string, password: string) {
+  async login(email: string, password: string, expectedRole?: 'adopter' | 'shelter') {
     const result = await this.database.pool.query(
       `SELECT id,name,email,password_hash,role,shelter_id,created_at
        FROM users WHERE email=$1`,
@@ -163,6 +163,9 @@ export class AppService {
     const user = result.rows[0];
     if (!user || !(await argon2.verify(user.password_hash, password))) {
       throw new Error('Identifiants incorrects');
+    }
+    if (expectedRole && user.role !== expectedRole) {
+      throw new Error('Cet accès ne correspond pas à votre profil');
     }
     const token = await this.createSession(user.id);
     const { password_hash: _passwordHash, ...publicUser } = user;
@@ -277,6 +280,7 @@ export class AppService {
     if (!allowed.includes(status)) throw new Error('Statut de dossier invalide');
     const user = await this.getSession(token);
     if (!user || user.role !== 'shelter') throw new Error('Accès refuge requis');
+    if (!user.shelter_id) throw new Error('Compte refuge non rattache à une structure');
     await this.database.pool.query(
       `UPDATE application_dossiers
        SET status=$1, internal_note=COALESCE($2,internal_note), updated_at=NOW()
