@@ -52,28 +52,29 @@ const priorities: Array<{ name: string; detail: string; tag: string; tone: Tone;
 
 function Dashboard() {
   const { user } = useSession();
-  const metrics: Array<{ value: number; label: string; detail: string; icon: string; tone: Tone }> = [
-    { value: 6, label: "Candidatures à traiter", detail: "2 depuis plus de 3 jours", icon: "inbox", tone: "myrtille" },
-    { value: 3, label: "Rencontres cette semaine", detail: "Samedi 14 h · Oslo", icon: "cal", tone: "sauge" },
-    { value: 2, label: "Suivis à relancer", detail: "J+21 de Nala et Moka", icon: "heart", tone: "beurre" },
-    { value: 9, label: "En attente depuis 6 mois +", detail: "Mis en avant dans les rencontres", icon: "clock", tone: "peche" },
+  const metrics: Array<{ value: number; label: string; short: string; detail: string; icon: string; tone: Tone }> = [
+    { value: 6, label: "Candidatures à traiter", short: "À traiter", detail: "2 depuis plus de 3 jours", icon: "inbox", tone: "myrtille" },
+    { value: 3, label: "Rencontres cette semaine", short: "Rencontres", detail: "Samedi 14 h · Oslo", icon: "cal", tone: "sauge" },
+    { value: 2, label: "Suivis à relancer", short: "Suivis à relancer", detail: "J+21 de Nala et Moka", icon: "heart", tone: "beurre" },
+    { value: 9, label: "En attente depuis 6 mois +", short: "Attente 6 mois +", detail: "Mis en avant dans les rencontres", icon: "clock", tone: "peche" },
   ];
   return (
     <>
-      <div className="flex flex-wrap items-end justify-between gap-4"><Heading eyebrow="Tableau de bord" title={`Bonjour ${user?.name ?? ""}, 6 candidatures vous attendent.`} /><a href="#/refuge/animaux" className="btn btn-main w-full lg:w-auto">Compléter une fiche</a></div>
+      <div className="flex flex-wrap items-end justify-between gap-4"><Heading eyebrow="Tableau de bord" title={`Bonjour ${user?.name ?? ""}, 6 candidatures vous attendent.`} /><a href="#/refuge/animaux" className="btn btn-main max-lg:!hidden">Compléter une fiche</a></div>
       <ul className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,9.5rem),1fr))] gap-2.5 lg:grid-cols-4 lg:gap-4">
-        {metrics.map((item) => <li key={item.label} className={`tone-${item.tone} rounded-[1.25rem] bg-(--soft) p-4 lg:border lg:border-trait lg:bg-white lg:p-5`}><span className="flex items-start justify-between"><span className="display text-3xl lg:text-4xl" style={{ color: "var(--tone)" }}>{item.value}</span><span className="hidden lg:block"><IconTile icon={item.icon} tone={item.tone} /></span></span><span className="mt-1 block text-sm font-semibold">{item.label}</span><span className="hint hidden lg:block">{item.detail}</span></li>)}
+        {metrics.map((item) => <li key={item.label} className={`tone-${item.tone} rounded-[1.25rem] bg-(--soft) p-4 lg:border lg:border-trait lg:bg-white lg:p-5`}><span className="flex items-start justify-between"><span className="display text-3xl lg:text-4xl" style={{ color: "var(--tone)" }}>{item.value}</span><span className="hidden lg:block"><IconTile icon={item.icon} tone={item.tone} /></span></span><span className="mt-1 block text-sm font-semibold"><span className="lg:hidden">{item.short}</span><span className="max-lg:hidden">{item.label}</span></span><span className="hint hidden lg:block">{item.detail}</span></li>)}
       </ul>
       <div className="grid gap-5 lg:grid-cols-[5fr_3fr] lg:items-start">
-        <section className="card lg:order-1"><div className="flex flex-wrap items-baseline justify-between gap-x-3"><h2 className="text-xl">Candidatures prioritaires</h2><a href="#/refuge/candidatures" className="link whitespace-nowrap">Tout voir</a></div>
+        <div className="lg:col-start-2 lg:row-start-1"><Callout tone="beurre" icon="heart" title="Suivi J+21 · Nala"><p>La famille signale des aboiements quand elle s’absente. Proposez un rappel de l’éducatrice.</p></Callout></div>
+        <section className="card lg:col-start-1 lg:row-span-2 lg:row-start-1"><div className="flex flex-wrap items-baseline justify-between gap-x-3"><h2 className="text-base lg:text-xl">Candidatures prioritaires</h2><a href="#/refuge/candidatures" className="link whitespace-nowrap">Tout voir</a></div>
           <ul className="mt-2">{priorities.map((item) => <li key={item.name} className="border-t border-trait"><a href="#/refuge/candidatures" className="flex items-center gap-3 py-3"><Avatar name={item.name} tone={item.avatar} /><span className="flex min-w-0 flex-1 flex-col gap-1 lg:flex-row lg:items-center"><span className="flex-1"><span className="block font-bold">{item.name}</span><span className="hint">{item.detail}</span></span><span className="flex flex-wrap items-center gap-x-3 gap-y-1"><Pill tone={item.tone}>{item.tag}</Pill><b>{item.score} %</b></span></span><span className="text-discret"><Icon name="right" size={18} /></span></a></li>)}</ul>
         </section>
-        <div className="flex flex-col gap-4 lg:order-2">
-          <Callout tone="beurre" icon="heart" title="Suivi J+21 · Nala"><p>La famille signale des aboiements quand elle s’absente. Proposez un rappel de l’éducatrice.</p></Callout>
+        <div className="flex flex-col gap-4 lg:col-start-2 lg:row-start-2">
           <section className="card"><h2 className="!font-sans text-[0.9375rem] !tracking-normal">Nouvelles des familles d’accueil</h2><p className="mt-1 text-sm">Martine a mis à jour la fiche de Plume : « s’entend bien avec un chien calme ».</p></section>
           <section className="card"><h2 className="!font-sans text-[0.9375rem] !tracking-normal">Parrainages ce mois-ci</h2><p className="display text-3xl text-sauge">412 €</p><p className="hint">38 parrains actifs · 80 % reversés au refuge</p></section>
         </div>
       </div>
+      <div className="actions lg:!hidden"><a href="#/refuge/animaux" className="btn btn-main">Compléter une fiche</a></div>
     </>
   );
 }
@@ -179,7 +180,7 @@ function AnimalForm() {
   const [invite, setInvite] = useState(false);
   return (
     <form className="flex flex-col gap-5 lg:gap-6" onSubmit={(event) => { event.preventDefault(); setStatus("Aperçu mis à jour. L’enregistrement dans la base n’est pas encore branché."); }}>
-      <div className="flex flex-wrap items-end justify-between gap-4"><Heading eyebrow="Animaux · Fiche" title="Oslo, ce dont il a besoin." /><button type="submit" className="btn btn-main hidden lg:inline-flex">Publier les modifications</button></div>
+      <div className="flex flex-wrap items-end justify-between gap-4"><Heading eyebrow="Animaux · Fiche" title="Oslo, ce dont il a besoin." /><div className="w-full lg:hidden"><p className="mb-2 flex justify-between gap-2 text-sm font-bold">Fiche complète à 85 %<span className="font-medium text-peche">Manque : chats</span></p><Bar value={85} tone="sauge" /></div><button type="submit" className="btn btn-main hidden lg:inline-flex">Publier les modifications</button></div>
       <Status>{status}</Status>
       <div className="grid gap-5 lg:grid-cols-[5fr_3fr] lg:items-start">
         <div className="flex flex-col gap-5">
@@ -195,7 +196,7 @@ function AnimalForm() {
         <aside className="flex flex-col gap-4" aria-label="Aperçu côté adoptant">
           <p className="eyebrow !text-discret">Aperçu côté adoptant</p>
           <div className="card flex flex-col gap-3"><Illustration label="Oslo" className="h-44" /><p className="display text-xl">Oslo, 4 ans</p><p className="text-[0.9375rem] italic">« {story.slice(0, 120)}{story.length > 120 ? "…" : ""} »</p><Pills tags={[{ label: `Énergie : ${energies[energy - 1].toLowerCase()}`, tone: "peche", icon: "zap" }, { label: `Seul : ${alone} h`, tone: "beurre", icon: "clock" }]} /></div>
-          <div className="card"><p className="mb-2 flex flex-wrap justify-between gap-2 text-[0.9375rem] font-bold">Fiche complète à 85 %<span className="font-medium text-peche">Manque : chats</span></p><Bar value={85} tone="sauge" /></div>
+          <div className="card max-lg:hidden"><p className="mb-2 flex flex-wrap justify-between gap-2 text-[0.9375rem] font-bold">Fiche complète à 85 %<span className="font-medium text-peche">Manque : chats</span></p><Bar value={85} tone="sauge" /></div>
           <div className="flex flex-col gap-3 rounded-3xl bg-sauge-doux p-5 text-sm"><h2 className="!font-sans text-base !tracking-normal text-sauge">Famille d’accueil</h2><p>Invitez la famille d’accueil à compléter cette fiche depuis son téléphone : c’est elle qui connaît le mieux Oslo.</p><button type="button" className="btn btn-soft" onClick={() => setInvite(true)}>Inviter la famille d’accueil</button></div>
         </aside>
       </div>

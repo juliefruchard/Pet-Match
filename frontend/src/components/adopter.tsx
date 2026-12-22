@@ -19,13 +19,15 @@ const tabs = [
   { id: "profil", label: "Profil", icon: "user" },
 ];
 
-export function AdopterShell({ tab, children, header, className = "" }: {
+export function AdopterShell({ tab, children, header, className = "", sub = false }: {
   tab: string; children: ReactNode; header?: ReactNode; className?: string;
+  /** Sous-écran : sur mobile, le lien Retour remplace l’en-tête. */
+  sub?: boolean;
 }) {
   const { user } = useSession();
   return (
     <div className="flex min-h-screen flex-col">
-      <header className="border-b border-transparent lg:border-trait lg:bg-white">
+      <header className={`border-b border-transparent lg:border-trait lg:bg-white ${sub ? "max-lg:hidden" : ""}`}>
         <div className="mx-auto flex max-w-[78rem] flex-wrap items-center gap-2 px-6 py-4 lg:py-6">
           <Logo />
           <nav aria-label="Navigation principale" className="ml-8 hidden gap-1 lg:flex">
@@ -44,7 +46,7 @@ export function AdopterShell({ tab, children, header, className = "" }: {
           </div>
         </div>
       </header>
-      <main id="main-content" tabIndex={-1} className={`mx-auto flex w-full max-w-[78rem] flex-1 flex-col gap-5 px-6 pt-2 pb-2 lg:gap-7 lg:py-9 ${className}`}>{children}</main>
+      <main id="main-content" tabIndex={-1} className={`mx-auto flex w-full max-w-[78rem] flex-1 flex-col gap-5 px-6 ${sub ? "pt-5" : "pt-2"} pb-2 lg:gap-7 lg:py-9 ${className}`}>{children}</main>
       <nav aria-label="Navigation principale" className="sticky bottom-0 z-10 flex gap-1 border-t border-trait bg-white px-3 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] lg:hidden">
         {tabs.map((item) => (
           <a key={item.id} href={`#/${item.id}`} className="tab" aria-current={item.id === tab ? "page" : undefined}><Icon name={item.icon} size={22} />{item.label}</a>
@@ -107,9 +109,9 @@ export function Meetings({ animals }: { animals: Animal[] }) {
     >
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className={`title ${mode === "une" ? "sr-only lg:not-sr-only" : ""}`}>Vos rencontres</h1>
+          <h1 className={`title ${mode === "une" ? "sr-only lg:not-sr-only" : ""}`}>{mode === "liste" ? "Vos rencontres en liste" : "Vos rencontres"}</h1>
           <p className="lead mt-1 !text-[0.9375rem]">
-            {mode === "une" && current ? `Rencontre ${(index % list.length) + 1} sur ${list.length}` : `${list.length} ${list.length > 1 ? "animaux compatibles" : "animal compatible"}${mode === "liste" ? " · vue lisible au clavier et par lecteur d’écran" : ""}`}
+            {mode === "une" && current ? `Rencontre ${(index % list.length) + 1} sur ${list.length}` : `${list.length} ${list.length > 1 ? "animaux compatibles" : "animal compatible"}${mode === "liste" ? `, triés par ${sort.toLowerCase()}. Sans geste de glissement, lisible par lecteur d’écran.` : ""}`}
           </p>
         </div>
         <Segmented
@@ -328,7 +330,7 @@ export function AnimalSheet({ animal }: { animal: Animal }) {
   ] : [];
 
   return (
-    <AdopterShell tab="rencontres">
+    <AdopterShell tab="rencontres" sub>
       <Back href="#/rencontres">Rencontres</Back>
       <div className="grid gap-5 lg:grid-cols-[4fr_5fr] lg:items-start lg:gap-8">
         <div className="flex flex-col gap-4">
@@ -387,14 +389,14 @@ const criteria: Array<{ label: string; detail: string; icon: string; tone: Tone;
 export function Explain({ animal }: { animal: Animal }) {
   const gap = useGap(animal);
   if (!gap) return (
-    <AdopterShell tab="rencontres">
+    <AdopterShell tab="rencontres" sub>
       <Back href={`#/fiche/${animal.id}`}>Fiche {de(animal.name)}</Back>
       <Heading eyebrow="Comprendre le repère" title={`Pas encore de détail pour ${animal.name}`}>Le refuge n’a pas encore renseigné tous ses besoins. Vous pouvez lui poser vos questions dans votre demande.</Heading>
       <div className="actions"><a href={`#/demande/${animal.id}`} className="btn btn-main">Demander une rencontre</a></div>
     </AdopterShell>
   );
   return (
-    <AdopterShell tab="rencontres">
+    <AdopterShell tab="rencontres" sub>
       <Back href={`#/fiche/${animal.id}`}>Fiche {de(animal.name)}</Back>
       <Heading eyebrow="Comprendre le repère" title={`Pourquoi ${animal.score} % avec ${animal.name} ?`}>On vous montre l’écart avant le chiffre. Le pourcentage est indicatif : le refuge garde la décision.</Heading>
       <div className="grid gap-5 lg:grid-cols-[4fr_5fr] lg:items-start lg:gap-8">
@@ -441,7 +443,7 @@ export function Decline({ animal }: { animal: Animal }) {
     go("rencontres");
   }
   return (
-    <AdopterShell tab="rencontres" className="lg:!max-w-[48rem]">
+    <AdopterShell tab="rencontres" className="lg:!max-w-[48rem]" sub>
       <Back href={`#/fiche/${animal.id}`}>Fiche {de(animal.name)}</Back>
       <Heading eyebrow="Pas pour moi aujourd’hui" title={`Renoncer, c’est aussi prendre soin ${de(animal.name)}.`}>Ce n’est pas un échec : vous respectez ses besoins et les vôtres. {animal.name} ne vous sera plus proposé pendant 30 jours, et le refuge n’en saura rien.</Heading>
       <Chips legend="Vous voulez nous dire pourquoi ?" hint="Facultatif. Votre réponse reste sur cet appareil." exclusive="Je préfère ne pas dire" options={["Le rythme ne colle pas", "Trop loin", "Pas le bon moment", "Une autre espèce", "Je préfère ne pas dire"]} value={reasons} onChange={setReasons} />
@@ -491,7 +493,7 @@ export function Request({ animal }: { animal: Animal }) {
   }
 
   return (
-    <AdopterShell tab="rencontres">
+    <AdopterShell tab="rencontres" sub>
       <Back href={`#/fiche/${animal.id}`}>Fiche {de(animal.name)}</Back>
       <Heading eyebrow="Demande de rencontre" title={`Rencontrer ${animal.name}`} />
       <form onSubmit={submit} className="grid gap-6 lg:grid-cols-[1fr_25rem] lg:items-start lg:gap-10">
@@ -689,7 +691,7 @@ export function Messages({ id }: { id?: string }) {
   const send = (text: string) => { if (text.trim()) setSent({ ...sent, [active.id]: [...mine, text.trim()] }); setDraft(""); };
 
   return (
-    <AdopterShell tab="messages" className="!gap-0 lg:!max-w-none lg:!p-0">
+    <AdopterShell tab="messages" className="!gap-0 lg:!max-w-none lg:!p-0" sub={Boolean(id)}>
       <div className="grid flex-1 lg:grid-cols-[21rem_1fr_20rem]">
         <section className={`flex-col gap-3 lg:flex lg:border-r lg:border-trait lg:bg-white lg:p-5 ${id ? "hidden" : "flex"}`} aria-label="Conversations">
           <ListTitle className="title lg:!text-3xl">Messages</ListTitle>

@@ -12,7 +12,7 @@ export function Sponsor({ animal }: { animal: Animal }) {
   const [planId, setPlanId] = useState("calin");
   const plan = plans.find((item) => item.id === planId) ?? plans[1];
   return (
-    <AdopterShell tab="rencontres">
+    <AdopterShell tab="rencontres" sub>
       <Back href="#/rencontres">Rencontres</Back>
       <form className="grid gap-6 lg:grid-cols-[4fr_5fr] lg:items-start lg:gap-10" onSubmit={(event) => { event.preventDefault(); go(`parrainer/${animal.id}/paiement/${plan.id}`); }}>
         <div className="flex flex-col gap-4">
@@ -63,7 +63,7 @@ export function Payment({ animal, planId }: { animal: Animal; planId?: string })
     ["Coût réel après impôt", `${euros(afterTax(plan.amount))} ${period(plan.once)}`],
   ];
   return (
-    <AdopterShell tab="rencontres" className="lg:!max-w-[44rem]">
+    <AdopterShell tab="rencontres" className="lg:!max-w-[44rem]" sub>
       <Back href={`#/parrainer/${animal.id}`}>Formules</Back>
       <Heading eyebrow="Paiement" title="Récapitulatif de votre parrainage" />
       <form className="flex flex-col gap-5" onSubmit={(event) => {
@@ -129,7 +129,7 @@ export function Sponsorships({ animals }: { animals: Animal[] }) {
   });
   const monthly = items.filter(({ plan }) => !plan.once).reduce((sum, { plan }) => sum + plan.amount, 0);
   return (
-    <AdopterShell tab="profil" className="lg:!max-w-[48rem]">
+    <AdopterShell tab="profil" className="lg:!max-w-[48rem]" sub>
       <Back href="#/profil">Profil</Back>
       <Heading eyebrow="Mes parrainages" title={items.length ? `Vous aidez ${items.length} ${items.length > 1 ? "animaux" : "animal"}` : "Vous n’avez pas encore de filleul"} />
       {!items.length ? <div className="actions"><a href="#/parrainer/kalou" className="btn btn-main">Parrainer un animal</a></div> : (
@@ -161,14 +161,14 @@ export function News({ animal }: { animal: Animal }) {
   const [word, setWord] = useState("");
   const [status, setStatus] = useState("");
   if (animal.id !== "oslo") return (
-    <AdopterShell tab="profil" className="lg:!max-w-[48rem]">
+    <AdopterShell tab="profil" className="lg:!max-w-[48rem]" sub>
       <Back href="#/parrainages">Mes parrainages</Back>
       <Heading eyebrow="Nouvelles" title={`Bientôt des nouvelles ${de(animal.name)}`}>Le refuge partage des photos et quelques mots une fois par mois. Vous serez prévenu·e.</Heading>
       <Illustration label={animal.name} className="h-55" />
     </AdopterShell>
   );
   return (
-    <AdopterShell tab="profil" className="lg:!max-w-[48rem]">
+    <AdopterShell tab="profil" className="lg:!max-w-[48rem]" sub>
       <Back href="#/parrainages">Mes parrainages</Back>
       <Heading eyebrow="Nouvelles de janvier" title="« J’ai appris à attendre seul 3 heures ! »" />
       <Illustration label="Oslo au refuge" className="h-55 lg:h-80" />
