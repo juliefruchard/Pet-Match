@@ -1,7 +1,18 @@
-import { Injectable } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { DatabaseService } from './database.service.js';
 import * as argon2 from 'argon2';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { optionalText, requiredText } from './security.js';
+
+const PASSWORD_MIN = 8;
+const PASSWORD_MAX = 128;
 
 @Injectable()
 export class AppService {
@@ -45,11 +56,7 @@ export class AppService {
       status?: string;
     },
   ) {
-    const user = await this.getSession(token);
-    if (!user || user.role !== 'shelter') throw new Error('Accès refuge requis');
-    if (!input.name?.trim() || !input.species?.trim()) {
-      throw new Error('Le prénom et l’espèce sont obligatoires');
-    }
+    const user = await this.requireShelter(token);
     const id = randomUUID();
     await this.database.pool.query(
       `INSERT INTO animals (
@@ -59,14 +66,11 @@ export class AppService {
       [
         id,
         `petmatch-${id}`,
-        input.name.trim(),
-        input.species.trim(),
-        input.breed?.trim() ?? null,
-        input.sex?.trim() ?? null,
-        input.ageText?.trim() ?? null,
-        input.description?.trim() ?? null,
+        requiredText(input.name, 80, 'Prénom'),
+        requiredText(input.species, 80, 'Espèce'),
+        ...this.readAnimalDetails(input),
         `petmatch://animal/${id}`,
-        input.status ?? 'available',
+        optionalText(input.status, 40, 'Statut') ?? 'available',
         user.shelter_id,
       ],
     );
@@ -90,56 +94,77 @@ export class AppService {
       status?: string;
     },
   ) {
-    const user = await this.getSession(token);
-    if (!user || user.role !== 'shelter') throw new Error('Accès refuge requis');
-    await this.database.pool.query(
+    const user = await this.requireShelter(token);
+    const result = await this.database.pool.query(
       `UPDATE animals SET
          name=COALESCE($1,name), species=COALESCE($2,species),
          breed=COALESCE($3,breed), sex=COALESCE($4,sex),
          age_text=COALESCE($5,age_text), description=COALESCE($6,description),
          status=COALESCE($7,status), updated_at=NOW()
-       WHERE id=$8 AND shelter_id=$9`,
+       WHERE id=$8 AND shelter_id=$9
+       RETURNING *`,
       [
-        input.name?.trim() ?? null,
-        input.species?.trim() ?? null,
-        input.breed?.trim() ?? null,
-        input.sex?.trim() ?? null,
-        input.ageText?.trim() ?? null,
-        input.description?.trim() ?? null,
-        input.status ?? null,
+        optionalText(input.name, 80, 'Prénom'),
+        optionalText(input.species, 80, 'Espèce'),
+        ...this.readAnimalDetails(input),
+        optionalText(input.status, 40, 'Statut'),
         id,
         user.shelter_id,
       ],
     );
-    const result = await this.database.pool.query(`SELECT * FROM animals WHERE id=$1`, [id]);
-    return result.rows[0] ?? null;
+    if (!result.rows[0]) throw new NotFoundException('Animal introuvable');
+    return result.rows[0];
   }
 
-  async register(input: {
-    name: string;
-    email: string;
-    password: string;
-    role: 'adopter' | 'shelter';
+  private readAnimalDetails(input: {
+    breed?: string;
+    sex?: string;
+    ageText?: string;
+    description?: string;
   }) {
-    if (!input.name?.trim() || !input.email?.includes('@') || input.password?.length < 8) {
-      throw new Error('Informations d’inscription invalides');
+    return [
+      optionalText(input.breed, 120, 'Race'),
+      optionalText(input.sex, 40, 'Sexe'),
+      optionalText(input.ageText, 80, 'Âge'),
+      optionalText(input.description, 5000, 'Description'),
+    ];
+  }
+
+  private async requireShelter(token?: string) {
+    const user = await this.getSession(token);
+    if (!user) throw new UnauthorizedException('Authentification requise');
+    if (user.role !== 'shelter') throw new ForbiddenException('Accès refuge requis');
+    if (!user.shelter_id) {
+      throw new ForbiddenException('Compte refuge non rattaché à une structure');
     }
-    if (!['adopter', 'shelter'].includes(input.role)) {
-      throw new Error('Rôle utilisateur invalide');
+    return user;
+  }
+
+  async register(input: { name?: string; email?: string; password?: string }) {
+    const name = requiredText(input.name, 80, 'Prénom');
+    const email = requiredText(input.email, 254, 'Adresse e-mail').toLowerCase();
+    const { password } = input;
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      throw new BadRequestException('Adresse e-mail invalide');
     }
-    const passwordHash = await argon2.hash(input.password);
-    const id = randomUUID();
-    await this.database.pool.query(
-      `INSERT INTO users (id, name, email, password_hash, role)
-       VALUES ($1,$2,$3,$4,$5)
-       ON CONFLICT (email) DO NOTHING`,
-      [id, input.name.trim(), input.email.trim().toLowerCase(), passwordHash, input.role],
-    );
+    if (
+      typeof password !== 'string' ||
+      password.length < PASSWORD_MIN ||
+      password.length > PASSWORD_MAX
+    ) {
+      throw new BadRequestException(
+        `Le mot de passe doit contenir entre ${PASSWORD_MIN} et ${PASSWORD_MAX} caractères`,
+      );
+    }
     const user = await this.database.pool.query(
-      `SELECT id,name,email,role,shelter_id,created_at FROM users WHERE email=$1`,
-      [input.email.trim().toLowerCase()],
+      `INSERT INTO users (id, name, email, password_hash, role)
+       VALUES ($1,$2,$3,$4,'adopter')
+       ON CONFLICT (email) DO NOTHING
+       RETURNING id,name,email,role,shelter_id,created_at`,
+      [randomUUID(), name, email, await argon2.hash(password)],
     );
-    if (user.rowCount !== 1) throw new Error('Cet e-mail est déjà utilisé');
+    // Ne jamais renvoyer le compte existant : il appartient à quelqu'un d'autre.
+    if (!user.rows[0]) throw new ConflictException('Cet e-mail est déjà utilisé');
     return user.rows[0];
   }
 
@@ -154,19 +179,37 @@ export class AppService {
     return token;
   }
 
-  async login(email: string, password: string) {
+  async login(email: string, password: string, expectedRole?: 'adopter' | 'shelter') {
+    if (typeof password !== 'string' || password.length > PASSWORD_MAX) {
+      throw new UnauthorizedException('Identifiants incorrects');
+    }
     const result = await this.database.pool.query(
       `SELECT id,name,email,password_hash,role,shelter_id,created_at
        FROM users WHERE email=$1`,
       [email.trim().toLowerCase()],
     );
     const user = result.rows[0];
-    if (!user || !(await argon2.verify(user.password_hash, password))) {
-      throw new Error('Identifiants incorrects');
+    if (!(await this.verifyPassword(password, user?.password_hash)) || !user) {
+      throw new UnauthorizedException('Identifiants incorrects');
+    }
+    if (expectedRole && user.role !== expectedRole) {
+      throw new ForbiddenException('Cet accès ne correspond pas à votre profil');
     }
     const token = await this.createSession(user.id);
     const { password_hash: _passwordHash, ...publicUser } = user;
     return { token, user: publicUser };
+  }
+
+  /**
+   * Sans compte correspondant, calcule quand même une empreinte pour que le
+   * temps de réponse ne révèle pas si une adresse e-mail est inscrite.
+   */
+  private async verifyPassword(password: string, passwordHash?: string) {
+    if (!passwordHash?.startsWith('$argon2')) {
+      await argon2.hash(password);
+      return false;
+    }
+    return argon2.verify(passwordHash, password);
   }
 
   async getSession(token?: string) {
@@ -192,11 +235,16 @@ export class AppService {
     adopterId: string,
     input: { animalId: string; message?: string; compatibilityScore?: number },
   ) {
+    const animalId = requiredText(input.animalId, 100, 'Animal');
+    const message = optionalText(input.message, 2000, 'Message');
+    const score = Number.isFinite(input.compatibilityScore)
+      ? Math.round(Math.min(Math.max(input.compatibilityScore as number, 0), 100))
+      : null;
     const animal = await this.database.pool.query(
       `SELECT id,shelter_id FROM animals WHERE id=$1`,
-      [input.animalId],
+      [animalId],
     );
-    if (animal.rowCount !== 1) throw new Error('Animal introuvable');
+    if (animal.rowCount !== 1) throw new NotFoundException('Animal introuvable');
     const id = randomUUID();
     await this.database.pool.query(
       `INSERT INTO application_dossiers
@@ -205,13 +253,14 @@ export class AppService {
       [
         id,
         adopterId,
-        input.animalId,
+        animalId,
         animal.rows[0].shelter_id,
-        input.compatibilityScore ?? null,
-        input.message?.trim() ?? null,
+        score,
+        message,
       ],
     );
-    return this.getApplicationById(id);
+    const { internal_note: _internalNote, ...application } = await this.getApplicationById(id);
+    return application;
   }
 
   async createApplicationFromToken(
@@ -219,9 +268,8 @@ export class AppService {
     input: { animalId: string; message?: string; compatibilityScore?: number },
   ) {
     const user = await this.getSession(token);
-    if (!user || user.role !== 'adopter') {
-      throw new Error('Authentification adoptant requise');
-    }
+    if (!user) throw new UnauthorizedException('Authentification requise');
+    if (user.role !== 'adopter') throw new ForbiddenException('Accès adoptant requis');
     return this.createApplication(user.id, input);
   }
 
@@ -242,7 +290,7 @@ export class AppService {
 
   async getApplications(token?: string) {
     const user = await this.getSession(token);
-    if (!user) throw new Error('Authentification requise');
+    if (!user) throw new UnauthorizedException('Authentification requise');
     const result = user.role === 'shelter'
       ? await this.database.pool.query(
           `SELECT d.*,a.name AS animal_name,a.species AS animal_species,
@@ -255,7 +303,10 @@ export class AppService {
           [user.shelter_id],
         )
       : await this.database.pool.query(
-          `SELECT d.*,a.name AS animal_name,a.species AS animal_species,
+          // La note interne du refuge n'est jamais renvoyée à l'adoptant.
+          `SELECT d.id,d.animal_id,d.shelter_id,d.status,d.compatibility_score,d.message,
+                  d.meeting_at,d.created_at,d.updated_at,
+                  a.name AS animal_name,a.species AS animal_species,
                   s.name AS shelter_name
            FROM application_dossiers d
            JOIN animals a ON a.id=d.animal_id
@@ -274,15 +325,16 @@ export class AppService {
     internalNote?: string,
   ) {
     const allowed = ['received','complete','interview','visit','validated','refused','withdrawn'];
-    if (!allowed.includes(status)) throw new Error('Statut de dossier invalide');
-    const user = await this.getSession(token);
-    if (!user || user.role !== 'shelter') throw new Error('Accès refuge requis');
-    await this.database.pool.query(
+    if (!allowed.includes(status)) throw new BadRequestException('Statut de dossier invalide');
+    const user = await this.requireShelter(token);
+    const note = optionalText(internalNote, 2000, 'Note interne');
+    const result = await this.database.pool.query(
       `UPDATE application_dossiers
        SET status=$1, internal_note=COALESCE($2,internal_note), updated_at=NOW()
        WHERE id=$3 AND shelter_id=$4`,
-      [status, internalNote?.trim() ?? null, id, user.shelter_id],
+      [status, note, id, user.shelter_id],
     );
+    if (result.rowCount !== 1) throw new NotFoundException('Dossier introuvable');
     return this.getApplicationById(id);
   }
 }
