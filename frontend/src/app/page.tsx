@@ -3,6 +3,7 @@
 import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { AnimalSheet, Decline, Explain, Favorites, Followup, Meetings, Messages, Profile, Progress, Request } from "@/components/adopter";
 import { sendJson } from "@/components/api";
+import { Assistant } from "@/components/assistant";
 import { de, demoAnimals, fromApi } from "@/components/data";
 import { Auth, Home } from "@/components/public";
 import { Questionnaire, questionnaireTitle } from "@/components/questionnaire";
@@ -18,6 +19,8 @@ const titles: Record<string, string> = {
   rencontres: "Vos rencontres", favoris: "Mes favoris", messages: "Messages", adoption: "Mon adoption", profil: "Mon profil",
   parrainages: "Mes parrainages", boutique: "La boutique solidaire", connexion: "Me connecter", inscription: "Créer mon compte",
 };
+/** Écrans où l'assistant est proposé : ni formulaire, ni paiement, ni espace refuge. */
+const assistantScreens = ["", "rencontres", "favoris", "fiche", "repere", "adoption", "profil", "parrainages"];
 /** Écrans contenant des informations personnelles. */
 const privateScreens = ["demande", "messages", "adoption", "profil", "parrainages"];
 
@@ -149,6 +152,7 @@ export default function App() {
         Aller au contenu principal
       </a>
       {render()}
+      {assistantScreens.includes(screen) && !locked && <Assistant key={user?.id ?? "visiteur"} raised={Boolean(screen)} />}
     </SessionContext>
   );
 }

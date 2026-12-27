@@ -307,14 +307,15 @@ export function TextArea({ label, hint, value, onChange, placeholder, max = 500 
   );
 }
 
-export function Modal({ open, onOpenChange, title, children }: {
+export function Modal({ open, onOpenChange, title, children, onCloseAutoFocus }: {
   open: boolean; onOpenChange: (open: boolean) => void; title: string; children: ReactNode;
+  onCloseAutoFocus?: (event: Event) => void;
 }) {
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
         <Dialog.Overlay className="dialog-back">
-          <Dialog.Content className="dialog flex flex-col gap-5" aria-describedby={undefined}>
+          <Dialog.Content className="dialog flex flex-col gap-5" aria-describedby={undefined} onCloseAutoFocus={onCloseAutoFocus}>
             <div className="flex items-center justify-between gap-4">
               <Dialog.Title className="text-xl">{title}</Dialog.Title>
               <Dialog.Close className="grid size-11 place-items-center rounded-full bg-white" aria-label="Fermer"><Icon name="x" /></Dialog.Close>

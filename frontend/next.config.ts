@@ -23,6 +23,8 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   poweredByHeader: false,
+  // Consigne de l'assistant, lue à l'exécution : à embarquer dans la fonction serveur.
+  outputFileTracingIncludes: { "/api/chat": ["./assistant/ROLE.md"] },
   // Pas de fichier AGENTS.md généré à chaque `next dev`.
   agentRules: false,
   experimental: { agentUpgrade: false },
