@@ -1,3 +1,4 @@
+import Anthropic from "@anthropic-ai/sdk";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { type Animal, demoAnimals, fromApi } from "@/components/data";
@@ -81,37 +82,36 @@ export async function systemPrompt() {
   ].join("\n\n");
 }
 
-/** API compatible OpenAI : changer d'hébergeur ou de modèle ne demande que des variables d'environnement. */
 export async function askModel(messages: ChatMessage[]) {
-  const key = process.env.AI_API_KEY;
-  if (!key) throw new HttpError(503, "L’assistant n’est pas encore activé.");
-  const baseUrl = process.env.AI_BASE_URL || "https://api.scaleway.ai/v1";
-
-  let response: Response;
-  let payload: { choices?: Array<{ message?: { content?: string | null } }> };
+  const apiKey = process.env.ANTHROPIC_API_KEY;
+  if (!apiKey) throw new HttpError(503, "L’assistant n’est pas encore activé.");
   const system = await systemPrompt();
+  // Deux essais de 12 s au plus : la fonction serveur s'arrête à 30 s.
+  const client = new Anthropic({ apiKey, timeout: 12_000, maxRetries: 1 });
+
+  let response: Anthropic.Message;
   try {
-    response = await fetch(`${baseUrl}/chat/completions`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
-      body: JSON.stringify({
-        model: process.env.AI_MODEL || "qwen3.5-397b-a17b",
-        messages: [{ role: "system", content: system }, ...messages],
-        // Réponse directe, sans phase de raisonnement : plus rapide et moins chère.
-        reasoning_effort: "none",
-        temperature: 0.3,
-        max_tokens: 500,
-      }),
-      signal: AbortSignal.timeout(25_000),
+    response = await client.messages.create({
+      model: "claude-haiku-5-5",
+      // Inclut la réflexion du modèle ; la longueur des réponses est fixée dans ROLE.md.
+      max_tokens: 2000,
+      output_config: { effort: "low" },
+      // La consigne est identique d'un message à l'autre : relue en cache, elle coûte dix fois moins.
+      system: [{ type: "text", text: system, cache_control: { type: "ephemeral" } }],
+      messages,
     });
-    // Ni la conversation ni la réponse du fournisseur ne sont journalisées.
-    if (!response.ok) throw new Error(`statut ${response.status}`);
-    payload = await response.json();
   } catch (error) {
-    console.error("Assistant : appel au modèle impossible :", error instanceof Error ? error.message : "erreur");
+    // Ni la conversation ni la réponse du fournisseur ne sont journalisées.
+    if (error instanceof Anthropic.AuthenticationError) console.error("Assistant : clé ANTHROPIC_API_KEY refusée");
+    else if (error instanceof Anthropic.RateLimitError) console.error("Assistant : limite d'utilisation Anthropic atteinte");
+    else if (error instanceof Anthropic.APIError) console.error(`Assistant : erreur de l'API Claude (${error.status ?? "connexion"})`);
+    else throw error;
     throw new HttpError(503, UNAVAILABLE);
   }
-  const reply = (payload.choices?.[0]?.message?.content ?? "").replace(/<think>[\s\S]*?<\/think>/g, "").trim();
+  if (response.stop_reason === "refusal") {
+    return "Je ne peux pas répondre à cette demande. Je peux en revanche vous aider à préparer une adoption ou à comprendre les besoins d’un animal.";
+  }
+  const reply = response.content.flatMap((block) => (block.type === "text" ? [block.text] : [])).join("").trim();
   if (!reply) throw new HttpError(503, UNAVAILABLE);
   return reply;
 }
