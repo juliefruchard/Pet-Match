@@ -89,6 +89,19 @@ export class DatabaseService implements OnModuleDestroy, OnModuleInit {
       );
     `);
 
+    // Histoire de l'animal, racontée par le refuge (ajout sans perte de données).
+    await this.pool.query(`
+      ALTER TABLE animals
+        ADD COLUMN IF NOT EXISTS story TEXT,
+        ADD COLUMN IF NOT EXISTS arrival_reason TEXT,
+        ADD COLUMN IF NOT EXISTS arrived_on DATE;
+    `);
+
+    // Besoins renseignés par le refuge, à la base du score de compatibilité.
+    await this.pool.query(`
+      ALTER TABLE animals ADD COLUMN IF NOT EXISTS needs JSONB;
+    `);
+
     await this.pool.query(`
       CREATE TABLE IF NOT EXISTS application_dossiers (
         id TEXT PRIMARY KEY,

@@ -1,636 +1,158 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useState } from "react";
+import { AnimalSheet, Decline, Explain, Favorites, Followup, Meetings, Messages, Profile, Progress, Request } from "@/components/adopter";
+import { sendJson } from "@/components/api";
+import { Assistant } from "@/components/assistant";
+import { de, demoAnimals, fromApi } from "@/components/data";
+import { Auth, Home } from "@/components/public";
+import { Questionnaire, questionnaireTitle } from "@/components/questionnaire";
+import { Shelter, shelterTitle } from "@/components/shelter";
+import { Shop } from "@/components/shop";
+import { Mission, News, Payment, Sponsor, Sponsorships, Thanks } from "@/components/sponsor";
+import { clearPersonalData, go, prefsStore, useRoute, useStore } from "@/components/store";
+import { Logo, SessionContext, type User, useScreen } from "@/components/ui";
 
-type Role = "adopter" | "shelter";
+type InstallEvent = Event & { prompt: () => Promise<void>; userChoice: Promise<unknown> };
 
-const fallbackAnimals = [
-  {
-    id: "demo-oslo",
-    name: "Oslo",
-    meta: "Croisé berger · 4 ans",
-    place: "Refuge Les Pattes ouvertes",
-    match: 89,
-    species: "Chien",
-  },
-  {
-    id: "demo-pistache",
-    name: "Pistache",
-    meta: "Lapine · 2 ans",
-    place: "Les Petites Oreilles",
-    match: 87,
-    species: "Lapin",
-  },
-  {
-    id: "demo-minette",
-    name: "Minette",
-    meta: "Chat européen · 11 ans",
-    place: "Les Moustaches",
-    match: 84,
-    species: "Chat",
-  },
-];
+const titles: Record<string, string> = {
+  rencontres: "Vos rencontres", favoris: "Mes favoris", messages: "Messages", adoption: "Mon adoption", profil: "Mon profil",
+  parrainages: "Mes parrainages", boutique: "La boutique solidaire", connexion: "Me connecter", inscription: "Créer mon compte",
+};
+/** Écrans où l'assistant est proposé : ni formulaire, ni paiement, ni espace refuge. */
+const assistantScreens = ["", "rencontres", "favoris", "fiche", "repere", "adoption", "profil", "parrainages"];
+/** Écrans contenant des informations personnelles. */
+const privateScreens = ["demande", "messages", "adoption", "profil", "parrainages"];
 
-function AnimalIllustration({ species, size = "large" }: { species: string; size?: "large" | "small" }) {
-  const normalized = species.toLowerCase();
-  const rabbit = normalized.includes("lapin") || normalized.includes("rongeur") || normalized.includes("cobaye");
-  const cat = normalized.includes("chat");
-
+function Message({ title, children }: { title: string; children?: ReactNode }) {
   return (
-    <div className={`animal-illustration ${size}`} role="img" aria-label={`Illustration de ${normalized}`}>
-      <svg viewBox="0 0 420 300" fill="none" stroke="#171717" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-        {rabbit ? (
-          <>
-            <ellipse cx="212" cy="196" rx="112" ry="74" fill="#FFF8EF" />
-            <ellipse cx="212" cy="196" rx="112" ry="74" />
-            <ellipse cx="188" cy="125" rx="21" ry="70" transform="rotate(-12 188 125)" fill="#FFF8EF" />
-            <ellipse cx="188" cy="125" rx="21" ry="70" transform="rotate(-12 188 125)" />
-            <ellipse cx="240" cy="124" rx="21" ry="70" transform="rotate(12 240 124)" fill="#FFF8EF" />
-            <ellipse cx="240" cy="124" rx="21" ry="70" transform="rotate(12 240 124)" />
-            <circle cx="214" cy="181" r="74" fill="#FFF8EF" />
-            <circle cx="214" cy="181" r="74" />
-            <circle cx="188" cy="174" r="4" fill="#171717" stroke="none" />
-            <circle cx="240" cy="174" r="4" fill="#171717" stroke="none" />
-            <path d="M205 195c6 6 12 6 18 0M214 195l-7 8h14l-7-8Z" />
-            <path d="M168 191h-44M168 203h-35M260 191h44M260 203h35" strokeWidth="4" />
-          </>
-        ) : cat ? (
-          <>
-            <ellipse cx="210" cy="204" rx="108" ry="62" fill="#FFF8EF" />
-            <ellipse cx="210" cy="204" rx="108" ry="62" />
-            <path d="M158 177c-19-7-32-25-34-46l41 23M262 177c19-7 32-25 34-46l-41 23" fill="#FFF8EF" />
-            <path d="M158 177c-19-7-32-25-34-46l41 23M262 177c19-7 32-25 34-46l-41 23" />
-            <circle cx="210" cy="176" r="72" fill="#FFF8EF" />
-            <circle cx="210" cy="176" r="72" />
-            <path d="M183 168h2M237 168h2" strokeWidth="11" />
-            <path d="M202 188c5 5 11 5 16 0M210 188l-8 9h16l-8-9Z" />
-            <path d="M162 192h-52M164 204h-45M258 192h52M256 204h45" strokeWidth="4" />
-            <path d="M282 239c32 1 53 20 48 39-5 17-29 16-35-1" />
-          </>
-        ) : (
-          <>
-            <ellipse cx="210" cy="210" rx="118" ry="68" fill="#FFF8EF" />
-            <ellipse cx="210" cy="210" rx="118" ry="68" />
-            <path d="M126 184c-11-24-8-53 8-69 17-17 46-17 65 1 15-12 38-12 53 1 21-9 43-1 52 20 8 20 1 46-10 64" fill="#FFF8EF" />
-            <path d="M126 184c-11-24-8-53 8-69 17-17 46-17 65 1 15-12 38-12 53 1 21-9 43-1 52 20 8 20 1 46-10 64" />
-            <ellipse cx="210" cy="166" rx="74" ry="59" fill="#FFF8EF" />
-            <ellipse cx="210" cy="166" rx="74" ry="59" />
-            <path d="M183 160h2M237 160h2" strokeWidth="11" />
-            <ellipse cx="210" cy="181" rx="9" ry="7" fill="#171717" stroke="none" />
-            <path d="M210 188c-7 8-15 10-24 8M210 188c7 8 15 10 24 8" strokeWidth="4" />
-            <path d="M158 260v20M184 260v20M236 260v20M262 260v20" />
-            <path d="M122 202c-30 5-44 26-40 44 4 17 24 21 34 6" />
-          </>
-        )}
-      </svg>
-    </div>
+    <>
+      <header className="px-6 py-4"><Logo /></header>
+      <main id="main-content" tabIndex={-1} className="mx-auto flex max-w-xl flex-col items-start gap-5 px-6 py-10"><h1 className="title">{title}</h1>{children}</main>
+    </>
   );
 }
 
-function PawMark({ size = 34 }: { size?: number }) {
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 64 64"
-      fill="none"
-      aria-hidden="true"
-    >
-      <path
-        d="M32 58c-13 0-20-7-20-16 0-8 8-13 20-13s20 5 20 13c0 9-7 16-20 16Z"
-        fill="#B4532F"
-      />
-      <ellipse cx="15" cy="20" rx="7" ry="9" fill="#B4532F" />
-      <ellipse cx="49" cy="20" rx="7" ry="9" fill="#B4532F" />
-      <ellipse cx="27" cy="11" rx="7" ry="9" fill="#B4532F" />
-      <ellipse cx="38" cy="11" rx="7" ry="9" fill="#B4532F" />
-      <path
-        d="M32 49c-5-4-8-7-8-11 0-4 3-7 8-3 5-4 8-1 8 3 0 4-3 7-8 11Z"
-        fill="#FFF8EF"
-      />
-    </svg>
-  );
-}
+export default function App() {
+  const route = useRoute();
+  const [screen = "", id, part, extra] = route;
+  const prefs = useStore(prefsStore);
+  const [animals, setAnimals] = useState(demoAnimals);
+  const [loaded, setLoaded] = useState(false);
+  const [user, setUser] = useState<User | null | undefined>(undefined);
+  const [install, setInstall] = useState<InstallEvent | null>(null);
 
-function Icon({
-  name,
-  size = 20,
-}: {
-  name: "heart" | "compass" | "message" | "paw" | "profile" | "grid" | "home" | "users" | "calendar" | "hand" | "search";
-  size?: number;
-}) {
-  const paths: Record<typeof name, React.ReactNode> = {
-    heart: <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78a5.5 5.5 0 0 0 1.06-8.84Z" />,
-    compass: <><circle cx="12" cy="12" r="9" /><path d="m16 8-2.5 5.5L8 16l2.5-5.5L16 8Z" /></>,
-    message: <><path d="M21 15a4 4 0 0 1-4 4H8l-5 3V7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4Z" /><path d="M8 9h8M8 13h5" /></>,
-    paw: <><path d="M11 7.5c0 1.38-1.12 2.5-2.5 2.5S6 8.88 6 7.5 7.12 5 8.5 5 11 6.12 11 7.5ZM18 7.5c0 1.38-1.12 2.5-2.5 2.5S13 8.88 13 7.5 14.12 5 15.5 5 18 6.12 18 7.5Z" /><path d="M12 10c-4 0-7 3-7 7 0 2.2 1.8 4 4 4 1.3 0 2.1-.8 3-.8s1.7.8 3 .8c2.2 0 4-1.8 4-4 0-4-3-7-7-7Z" /></>,
-    profile: <><circle cx="12" cy="8" r="4" /><path d="M4 21a8 8 0 0 1 16 0" /></>,
-    grid: <><rect x="3" y="3" width="7" height="7" rx="1" /><rect x="14" y="3" width="7" height="7" rx="1" /><rect x="3" y="14" width="7" height="7" rx="1" /><rect x="14" y="14" width="7" height="7" rx="1" /></>,
-    home: <><path d="m3 11 9-8 9 8" /><path d="M5 10v10h14V10M9 20v-6h6v6" /></>,
-    users: <><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" /></>,
-    calendar: <><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M16 3v4M8 3v4M3 10h18" /></>,
-    hand: <><path d="M18 11V6a2 2 0 0 0-4 0v5M14 10V4a2 2 0 0 0-4 0v7M10 11V6a2 2 0 0 0-4 0v8" /><path d="M6 14c-2-1-4 1-3 3l4 4h8a5 5 0 0 0 5-5v-3a2 2 0 0 0-4 0v1" /></>,
-    search: <><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" /></>,
-  };
-
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.8"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      {paths[name]}
-    </svg>
-  );
-}
-
-function AdoptantView() {
-  const [selected, setSelected] = useState(0);
-  const [view, setView] = useState<"meetings" | "profile" | "heart" | "messages" | "adoption" | "detail" | "application" | "sponsor">("profile");
-  const [filterOpen, setFilterOpen] = useState(false);
-  const [applicationSent, setApplicationSent] = useState(false);
-  const [animals, setAnimals] = useState(fallbackAnimals);
-  const [authenticated, setAuthenticated] = useState(false);
-  const [authMode, setAuthMode] = useState<"login" | "register">("register");
-  const [authName, setAuthName] = useState("");
-  const [authEmail, setAuthEmail] = useState("");
-  const [authPassword, setAuthPassword] = useState("");
-  const [authError, setAuthError] = useState("");
-
-  async function submitAdopterAuth() {
-    setAuthError("");
-    const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001";
-    const body = authMode === "register"
-      ? { name: authName, email: authEmail, password: authPassword, role: "adopter" }
-      : { email: authEmail, password: authPassword };
-    const response = await fetch(
-      `${apiUrl}/api/auth/${authMode}`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify(body),
-      },
-    );
-    if (!response.ok) {
-      const payload = await response.json().catch(() => ({}));
-      setAuthError(payload.message ?? "Connexion impossible");
-      return;
-    }
-    setAuthenticated(true);
-  }
-
-  async function submitApplication() {
-    const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001";
-    if (animal.id.startsWith("api-") || animal.id.startsWith("demo-")) {
-      setApplicationSent(true);
-      return;
-    }
-    await fetch(`${apiUrl}/api/applications`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      credentials: "include",
-      body: JSON.stringify({
-        animalId: animal.id,
-        compatibilityScore: animal.match,
-        message: "Je souhaite rencontrer cet animal.",
-      }),
-    }).catch(() => undefined);
-    setApplicationSent(true);
-  }
-
-  useEffect(() => {
-    const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001";
-    fetch(`${apiUrl}/api/animals?limit=24`)
-      .then((response) => {
-        if (!response.ok) throw new Error("API indisponible");
-        return response.json();
-      })
-      .then((rows: Array<Record<string, unknown>>) => {
-        if (!rows.length) return;
-        setAnimals(
-          rows.slice(0, 24).map((row, index) => ({
-            id: String(row.id ?? `api-${index}`),
-            name: String(row.name ?? "Animal"),
-          meta: `${String(row.species ?? "Animal")} · ${String(row.age_text ?? "Âge à confirmer")}`,
-            place: String(row.shelter_name ?? "Association partenaire"),
-            match: [89, 87, 84, 82, 79, 76][index % 6],
-            species: String(row.species ?? "Chien"),
-          })),
-        );
-      })
-      .catch(() => undefined);
+  const refresh = useCallback(async () => {
+    const payload = await fetch("/api/auth/me").then((response) => (response.ok ? response.json() : { user: null })).catch(() => ({ user: null }));
+    setUser(payload.user ?? null);
   }, []);
 
-  const animal = animals[selected % animals.length];
-
-  if (!authenticated) {
-    return (
-      <div className="login-shell adopter-login">
-        <section className="login-brand">
-          <PawMark size={54} />
-          <span>Pet&apos;Match</span>
-          <p>Partez d’un quotidien réel pour rencontrer les animaux qui peuvent vraiment vous convenir.</p>
-        </section>
-        <main className="login-card">
-          <p className="eyebrow">Espace adoptant</p>
-          <h1>{authMode === "register" ? "Créer mon profil" : "Me connecter"}</h1>
-          {authMode === "register" && (
-            <label><span>Prénom</span><input value={authName} onChange={(event) => setAuthName(event.target.value)} placeholder="Camille" /></label>
-          )}
-          <label><span>Adresse e-mail</span><input type="email" value={authEmail} onChange={(event) => setAuthEmail(event.target.value)} placeholder="camille@example.fr" /></label>
-          <label><span>Mot de passe</span><input type="password" value={authPassword} onChange={(event) => setAuthPassword(event.target.value)} placeholder="8 caractères minimum" /></label>
-          {authError && <p className="auth-error">{authError}</p>}
-          <button className="primary-full" onClick={submitAdopterAuth}>{authMode === "register" ? "Créer mon compte" : "Me connecter"}</button>
-          <button className="text-full" onClick={() => setAuthMode(authMode === "register" ? "login" : "register")}>
-            {authMode === "register" ? "J’ai déjà un compte" : "Créer un compte"}
-          </button>
-        </main>
-      </div>
-    );
-  }
-
-  if (view === "profile") {
-    return (
-      <div className="flow-shell">
-        <header className="flow-header"><button onClick={() => setView("meetings")} aria-label="Retour">‹</button><h1>Mon bilan de vie</h1><span>Corrigible</span></header>
-        <main className="profile-flow">
-          <section className="welcome-card"><PawMark size={44} /><div><p>Les bases sont posées</p><h2>Votre quotidien réel</h2></div></section>
-          <div className="life-form">
-            <label><span>Temps disponible pour les sorties</span><strong>30 min / jour</strong><input type="range" min="0" max="180" defaultValue="30" /></label>
-            <label><span>Absence en semaine</span><strong>6 h / jour</strong><input type="range" min="0" max="12" defaultValue="6" /></label>
-            <label><span>Logement</span><strong>Appartement</strong><div className="option-row"><button className="selected">Appartement</button><button>Maison</button></div></label>
-            <label><span>Expérience avec les chiens</span><strong>Déjà adopté</strong><div className="option-row"><button>Débutante</button><button className="selected">Déjà adopté</button></div></label>
-          </div>
-          <button className="primary-full" onClick={() => setView("meetings")}>Mettre à jour mon bilan</button>
-        </main>
-        <AdoptantNav view={view} setView={setView} />
-      </div>
-    );
-  }
-
-  if (view === "detail") {
-    return (
-      <div className="flow-shell detail-shell">
-        <header className="flow-header"><button onClick={() => setView("meetings")} aria-label="Retour">‹</button><h1>{animal.name}</h1><button className="share-button" aria-label="Partager">↗</button></header>
-        <main className="animal-detail">
-          <div className="detail-photo"><AnimalIllustration species={animal.species} /><span>89 % compatible</span></div>
-          <section className="detail-copy"><p className="eyebrow">Je suis {animal.name}</p><h2>J’aime explorer, renifler et apprendre.</h2><p>Les changements brusques m’inquiètent. Les routines m’aident à prendre confiance. Un appartement peut me convenir si mes sorties sont assurées.</p></section>
-          <section className="need-comparison">
-            <p className="eyebrow">Notre rythme</p>
-            <div className="comparison-row"><span>Vous pouvez sortir</span><strong>30 min <small>/ jour</small></strong></div>
-            <div className="comparison-track"><span style={{ width: "20%" }} /></div>
-            <div className="comparison-row need"><span>{animal.name} a besoin de</span><strong>1 h 30 <small>/ jour</small></strong></div>
-            <div className="comparison-track large"><span style={{ width: "100%" }} /></div>
-            <p className="need-note">Un extérieur sécurisé ne remplace pas les promenades.</p>
-          </section>
-          <section className="detail-needs"><div><span>Logement</span><strong>Appartement possible</strong></div><div><span>Solitude</span><strong>À construire</strong></div><div><span>Foyer</span><strong>Calme</strong></div></section>
-          <button className="primary-full" onClick={() => setView("application")}>Demander une rencontre</button>
-          <button className="text-full" onClick={() => setView("meetings")}>Pas pour moi aujourd’hui</button>
-        </main>
-      </div>
-    );
-  }
-
-  if (view === "application") {
-    return (
-      <div className="flow-shell">
-        <header className="flow-header"><button onClick={() => setView("detail")} aria-label="Retour">‹</button><h1>{applicationSent ? "Demande envoyée" : "Votre demande"}</h1><span /></header>
-        <main className="application-flow">
-          {applicationSent ? (
-            <section className="sent-state"><div className="sent-mark"><Icon name="heart" size={34} /></div><h2>Votre demande a été envoyée</h2><p>Le refuge pourra prendre rendez-vous pour une première rencontre.</p><strong>Prochaine étape · La réponse de Sophie</strong><button className="primary-full" onClick={() => setView("messages")}>Voir ma candidature</button></section>
-          ) : (
-            <>
-              <section className="application-animal"><AnimalIllustration species={animal.species} size="small" /><div><span>Demande pour</span><strong>{animal.name}</strong><small>{animal.place}</small></div></section>
-              <label className="message-field"><span>Votre message au refuge</span><textarea defaultValue="Je télétravaille deux jours par semaine et connais un voisin qui peut aider aux promenades les jours où je suis absente." /></label>
-              <section className="shared-balance"><span>Informations partagées</span><strong>Bilan de vie · 30 min / jour · 6 h d’absence</strong></section>
-              <p className="application-disclaimer">Une demande ouvre un échange. Elle ne réserve pas l’animal.</p>
-              <button className="primary-full" onClick={submitApplication}>Envoyer ma demande</button>
-            </>
-          )}
-        </main>
-      </div>
-    );
-  }
-
-  if (view === "heart" || view === "messages" || view === "adoption" || view === "sponsor") {
-    const titles = { heart: "Mes coups de cœur", messages: "Mes conversations", adoption: "Mon adoption", sponsor: "Mes filleuls" };
-    return (
-      <div className="flow-shell">
-        <header className="flow-header simple"><h1>{titles[view]}</h1></header>
-        <main className="simple-flow">
-          {view === "heart" && <button className="saved-row" onClick={() => setView("detail")}><AnimalIllustration species={animals[0].species} size="small" /><div><strong>{animals[0].name}</strong><span>89 % compatible</span></div><b>›</b></button>}
-          {view === "messages" && <button className="saved-row" onClick={() => setView("messages")}><div className="conversation-avatar">SO</div><div><strong>Sophie · Les Pattes ouvertes</strong><span>Comment le relais pourrait-il fonctionner ?</span></div><b>›</b></button>}
-          {view === "adoption" && <section className="adoption-timeline"><p>Suivi post-adoption</p><h2>Oslo prend ses marques</h2>{["J+3 · Premiers jours", "J+21 · Les routines", "J+90 · Bilan"].map((step, i) => <div className={i === 0 ? "done" : ""} key={step}><span>{i + 1}</span><strong>{step}</strong></div>)}</section>}
-          {view === "sponsor" && <button className="saved-row" onClick={() => setView("meetings")}><AnimalIllustration species="Chien" size="small" /><div><strong>Kalou</strong><span>Guadeloupe · Ti Chien Solidarité</span></div><b>›</b></button>}
-        </main>
-        <AdoptantNav view={view} setView={setView} />
-      </div>
-    );
-  }
-
-  return (
-    <div className="adoptant-shell">
-      <header className="adoptant-header">
-        <div className="brand">
-          <PawMark />
-          <span>Pet&apos;Match</span>
-        </div>
-        <button className="filter-button" aria-label="Ouvrir les filtres" onClick={() => setFilterOpen(true)}>
-          <Icon name="search" size={18} />
-          <span>Filtres</span>
-        </button>
-      </header>
-
-      <main className="meetings">
-        <div className="meeting-progress">
-          <span>Rencontres du jour</span>
-          <strong>6 sur 15</strong>
-        </div>
-
-        <article className="animal-card">
-          <div className="animal-photo">
-            <AnimalIllustration species={animal.species} />
-            <div className="photo-badges">
-              {selected === 0 && <span>Longtemps en attente</span>}
-              {selected === 1 && <span>À adopter en binôme</span>}
-              {selected === 2 && <span>Senior</span>}
-            </div>
-            <button className="photo-detail" aria-label={`Voir l'histoire de ${animal.name}`}>
-              Voir mon histoire
-            </button>
-          </div>
-
-          <div className="animal-content">
-            <div className="animal-heading">
-              <div>
-                <h1>{animal.name}</h1>
-                <p>{animal.meta}</p>
-              </div>
-              <div className="match-score" aria-label={`${animal.match} pour cent compatible`}>
-                <strong>{animal.match}%</strong>
-                <span>compatible</span>
-              </div>
-            </div>
-
-            <p className="animal-quote">
-              « J’ai besoin d’un foyer calme pour prendre confiance. »
-            </p>
-
-            <div className="criteria">
-              <span><b>1 h</b> rythme</span>
-              <span><b>Zen</b> logement</span>
-              <span><b>Calme</b> foyer</span>
-            </div>
-          </div>
-
-          <div className="card-actions">
-            <button
-              className="round-action pass"
-              aria-label="Pas pour moi aujourd'hui"
-              onClick={() => setSelected((selected + 1) % animals.length)}
-            >
-              <span>×</span>
-            </button>
-            <button className="round-action sponsor" aria-label="Parrainer cet animal">
-              <Icon name="hand" size={23} />
-            </button>
-            <button
-              className="round-action meet"
-              aria-label="Je veux rencontrer cet animal"
-              onClick={() => setView("application")}
-            >
-              <Icon name="heart" size={23} />
-            </button>
-          </div>
-        </article>
-      </main>
-
-      <AdoptantNav view="meetings" setView={setView} />
-      {filterOpen && <div className="modal-backdrop" onClick={() => setFilterOpen(false)}><section className="filter-sheet" onClick={(event) => event.stopPropagation()}><header><h2>Affiner les rencontres</h2><button onClick={() => setFilterOpen(false)}>×</button></header><div className="filter-options"><button>Chiens</button><button>Chats</button><button>NAC</button><button className="selected">Tous les animaux</button></div><label><span>Espèce</span></label><label><span>Distance maximum</span><strong>50 km</strong></label><button className="primary-full" onClick={() => setFilterOpen(false)}>Voir les rencontres</button></section></div>}
-      <button className="detail-access" onClick={() => setView("detail")}>Voir le détail</button>
-    </div>
-  );
-}
-
-function AdoptantNav({
-  view,
-  setView,
-}: {
-  view: string;
-  setView: (
-    view:
-      | "meetings"
-      | "profile"
-      | "heart"
-      | "messages"
-      | "adoption"
-      | "detail"
-      | "application"
-      | "sponsor",
-  ) => void;
-}) {
-  return (
-    <nav className="adopter-nav" aria-label="Navigation adoptant">
-      <button className={view === "meetings" ? "active" : ""} onClick={() => setView("meetings")}><Icon name="compass" /><span>Rencontres</span></button>
-      <button className={view === "heart" ? "active" : ""} onClick={() => setView("heart")}><Icon name="heart" /><span>Coups de cœur</span></button>
-      <button className={view === "messages" ? "active" : ""} onClick={() => setView("messages")}><Icon name="message" /><span>Messages</span></button>
-      <button className={view === "adoption" ? "active" : ""} onClick={() => setView("adoption")}><Icon name="paw" /><span>Mon adoption</span></button>
-      <button className={view === "profile" ? "active" : ""} onClick={() => setView("profile")}><Icon name="profile" /><span>Profil</span></button>
-    </nav>
-  );
-}
-
-function RefugeView() {
-  const [refugeView, setRefugeView] = useState<"dashboard" | "applications" | "agenda" | "animals" | "followup" | "conversation">("dashboard");
-  const [loggedIn, setLoggedIn] = useState(false);
-  const [shelterEmail, setShelterEmail] = useState("");
-  const [shelterPassword, setShelterPassword] = useState("");
-  const [shelterAuthError, setShelterAuthError] = useState("");
-
-  async function loginShelter() {
-    setShelterAuthError("");
-    const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001";
-    const response = await fetch(`${apiUrl}/api/auth/login`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      credentials: "include",
-      body: JSON.stringify({ email: shelterEmail, password: shelterPassword }),
-    });
-    if (!response.ok) {
-      const payload = await response.json().catch(() => ({}));
-      setShelterAuthError(payload.message ?? "Connexion refuge impossible");
-      return;
-    }
-    setLoggedIn(true);
-  }
-
-  if (!loggedIn) {
-    return (
-      <div className="login-shell">
-        <section className="login-brand">
-          <PawMark size={54} />
-          <span>Pet&apos;Match</span>
-          <p>L’espace des structures qui mettent les besoins de l’animal au premier plan.</p>
-        </section>
-        <main className="login-card">
-          <p className="eyebrow">Espace refuge</p>
-          <h1>Bienvenue, Sandrine</h1>
-          <p>Connectez-vous pour gérer vos animaux et leurs candidatures.</p>
-          <label><span>Adresse e-mail</span><input type="email" value={shelterEmail} onChange={(event) => setShelterEmail(event.target.value)} placeholder="sandrine@refuge.fr" /></label>
-          <label><span>Mot de passe</span><input type="password" value={shelterPassword} onChange={(event) => setShelterPassword(event.target.value)} placeholder="8 caractères minimum" /></label>
-          {shelterAuthError && <p className="auth-error">{shelterAuthError}</p>}
-          <button className="primary-full" onClick={loginShelter}>Accéder au tableau de bord</button>
-        </main>
-      </div>
-    );
-  }
-
-  if (refugeView === "conversation") {
-    return (
-      <div className="refuge-conversation">
-        <header className="conversation-header"><button onClick={() => setRefugeView("applications")} aria-label="Retour">‹</button><div><span>Dossier adoptant</span><strong>Camille avec Oslo</strong></div><button aria-label="Informations">···</button></header>
-        <main className="conversation-layout">
-          <aside className="conversation-profile"><div className="avatar large">CM</div><h2>Camille M.</h2><p>Appartement · 30 min / jour · 6 h d’absence</p><dl><div><dt>Expérience</dt><dd>Déjà adopté</dd></div><div><dt>Foyer</dt><dd>Calme, seule</dd></div><div><dt>Statut</dt><dd>Demande reçue</dd></div></dl></aside>
-          <section className="chat-panel"><div className="chat-messages"><article className="message theirs"><span>Camille</span><p>Je télétravaille deux jours par semaine et connais un voisin qui peut aider aux promenades.</p></article><article className="message ours"><span>Sophie</span><p>Comment ce relais fonctionnerait-il les jours où vous êtes absente ?</p></article></div><div className="chat-actions"><button>Demander des précisions</button><button>Proposer une balade</button></div><form className="chat-input" onSubmit={(event) => event.preventDefault()}><input aria-label="Message" placeholder="Écrire à Camille…" /><button type="submit">Envoyer</button></form></section>
-        </main>
-      </div>
-    );
-  }
-
-  return (
-    <div className="refuge-shell">
-      <aside className="refuge-sidebar">
-        <div className="brand refuge-brand">
-          <PawMark size={32} />
-          <span>Pet&apos;Match</span>
-        </div>
-        <nav aria-label="Navigation refuge">
-          <button className={refugeView === "dashboard" ? "active" : ""} onClick={() => setRefugeView("dashboard")}><Icon name="grid" /><span>Tableau de bord</span></button>
-          <button className={refugeView === "animals" ? "active" : ""} onClick={() => setRefugeView("dashboard")}><Icon name="paw" /><span>Animaux</span></button>
-          <button className={refugeView === "applications" ? "active" : ""} onClick={() => setRefugeView("applications")}><Icon name="users" /><span>Candidatures</span><b>12</b></button>
-          <button className={refugeView === "agenda" ? "active" : ""} onClick={() => setRefugeView("dashboard")}><Icon name="calendar" /><span>Agenda</span></button>
-          <button><Icon name="home" /><span>Familles d&apos;accueil</span></button>
-          <button className={refugeView === "followup" ? "active" : ""} onClick={() => setRefugeView("dashboard")}><Icon name="hand" /><span>Suivi post-adoption</span></button>
-        </nav>
-        <div className="refuge-profile">
-          <div className="avatar">RT</div>
-          <div><strong>Refuge des Tilleuls</strong><span>Sandrine · Responsable</span></div>
-        </div>
-      </aside>
-
-      <main className="refuge-main">
-        <header className="refuge-header">
-          <div>
-            <p>Bonjour Sandrine,</p>
-            <h1>Votre tableau de bord</h1>
-          </div>
-          <div className="header-actions">
-            <button className="search-button" aria-label="Rechercher"><Icon name="search" /></button>
-            <button className="add-button">+ Ajouter un animal</button>
-          </div>
-        </header>
-
-        <section className="metrics" aria-label="Indicateurs">
-          <article><span>À traiter</span><strong>12</strong><small>+3 aujourd&apos;hui</small></article>
-          <article><span>Rencontres</span><strong>8</strong><small>Cette semaine</small></article>
-          <article><span>Suivis en retard</span><strong>3</strong><small>À contacter</small></article>
-          <article><span>En attente</span><strong>6</strong><small>Depuis 6 mois</small></article>
-        </section>
-
-        <section className="refuge-grid">
-          <article className="applications-panel">
-            <div className="panel-heading">
-              <div><p>Candidatures prioritaires</p><h2>Familles compatibles</h2></div>
-              <button>Voir tout</button>
-            </div>
-
-            {[
-              ["Inès M.", "Biscotte", "91%", "En attente", "IM"],
-              ["Louis R.", "Kalou", "88%", "À confirmer", "LR"],
-              ["Claire D.", "Pistache", "86%", "Nouveau", "CD"],
-            ].map(([name, animalName, score, status, initials]) => (
-              <div className="application-row" key={name}>
-                <div className="avatar">{initials}</div>
-                <div className="application-person"><strong>{name}</strong><span>Pour {animalName}</span></div>
-                <div className="application-score"><strong>{score}</strong><span>compatible</span></div>
-                <span className={`status ${status === "Nouveau" ? "new" : ""}`}>{status}</span>
-                <button aria-label={`Ouvrir la candidature de ${name}`} onClick={() => setRefugeView(name === "Inès M." ? "conversation" : "applications")}>›</button>
-              </div>
-            ))}
-          </article>
-
-          <article className="alerts-panel">
-            <div className="panel-heading">
-              <div><p>Suivi post-adoption</p><h2>À surveiller</h2></div>
-            </div>
-            <div className="alert-item">
-              <div className="alert-dot"></div>
-              <div><strong>Biscotte</strong><p>Suivi J+21 à prévoir</p></div>
-              <button>Voir</button>
-            </div>
-            <div className="alert-item">
-              <div className="alert-dot blue"></div>
-              <div><strong>Minette</strong><p>Famille d&apos;accueil à relancer</p></div>
-              <button>Voir</button>
-            </div>
-            <div className="followup-card">
-              <PawMark size={28} />
-              <div><strong>50 adoptions</strong><span>Objectif pilote de 2027</span></div>
-            </div>
-          </article>
-        </section>
-      </main>
-    </div>
-  );
-}
-
-export default function Home() {
-  const [role, setRole] = useState<Role | null>(null);
-  const [installPrompt, setInstallPrompt] = useState<
-    (Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: "accepted" | "dismissed" }> }) | null
-  >(null);
+  const logout = useCallback(async () => {
+    const { error } = await sendJson("/api/auth/logout", {});
+    if (error) return error;
+    clearPersonalData();
+    setUser(null);
+    go("");
+    return null;
+  }, []);
 
   useEffect(() => {
-    const handleInstallPrompt = (event: Event) => {
+    fetch("/api/auth/me")
+      .then((response) => (response.ok ? response.json() : { user: null }))
+      .then((payload) => setUser(payload.user ?? null))
+      .catch(() => setUser(null));
+    fetch("/api/animals?limit=24")
+      .then((response) => (response.ok ? response.json() : []))
+      .then((rows: Array<Record<string, unknown>>) => setAnimals([...demoAnimals, ...rows.map(fromApi)]))
+      .catch(() => undefined)
+      .finally(() => setLoaded(true));
+    const onInstall = (event: Event) => {
       event.preventDefault();
-      setInstallPrompt(event as Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: "accepted" | "dismissed" }> });
+      setInstall(event as InstallEvent);
     };
-    window.addEventListener("beforeinstallprompt", handleInstallPrompt);
-    return () => window.removeEventListener("beforeinstallprompt", handleInstallPrompt);
+    window.addEventListener("beforeinstallprompt", onInstall);
+    return () => window.removeEventListener("beforeinstallprompt", onInstall);
   }, []);
 
-  async function installApplication() {
-    if (!installPrompt) return;
-    await installPrompt.prompt();
-    await installPrompt.userChoice;
-    setInstallPrompt(null);
+  useEffect(() => {
+    const { dataset } = document.documentElement;
+    dataset.text = prefs.text;
+    dataset.contrast = String(prefs.contrast);
+    dataset.reading = String(prefs.reading);
+    dataset.calm = String(prefs.calm);
+  }, [prefs]);
+
+  const animal = animals.find((item) => item.id === id);
+  const locked = privateScreens.includes(screen) && user?.role !== "adopter";
+  const shelterLocked = screen === "refuge" && user?.role !== "shelter";
+  const waiting = (locked || shelterLocked) && user === undefined;
+
+  const animalTitles: Record<string, string> = {
+    fiche: animal?.name ?? "", repere: `Comprendre le repère ${de(animal?.name ?? "")}`, renoncer: "Pas pour moi aujourd’hui",
+    demande: `Rencontrer ${animal?.name}`, parrainer: `Parrainer ${animal?.name}`,
+  };
+  const title = locked || shelterLocked ? "Me connecter" : screen === "questionnaire" ? questionnaireTitle(id) : screen === "refuge" ? shelterTitle(id) : animalTitles[screen] ?? titles[screen] ?? "";
+  useScreen(title, `${route.join("/")}|${locked || shelterLocked}|${waiting}`);
+
+  function render() {
+    if (!screen) return <Home animals={animals} />;
+    if (waiting) return <Message title="Chargement…" />;
+    if (shelterLocked) return <Auth key="refuge" shelter mode="connexion" />;
+    if (locked) return <Auth key="prive" mode="inscription" onDone={() => undefined} />;
+
+    switch (screen) {
+      case "connexion":
+      case "inscription":
+        return <Auth key={screen} mode={screen} onDone={undefined} />;
+      case "questionnaire": return <Questionnaire part={id} animals={animals} />;
+      case "rencontres": return <Meetings animals={animals} />;
+      case "favoris": return <Favorites animals={animals} />;
+      case "messages": return <Messages key={id} id={id} />;
+      case "adoption": return id === "suivi" ? <Followup /> : <Progress />;
+      case "profil": return <Profile onInstall={install && (async () => { await install.prompt(); await install.userChoice; setInstall(null); })} />;
+      case "boutique": return <Shop />;
+      case "refuge": return <Shelter key={id} section={id} />;
+      case "parrainages":
+        if (!id) return <Sponsorships animals={animals} />;
+        if (part === "mission") return <Mission />;
+        if (animal) return <News animal={animal} />;
+    }
+    if (animal) {
+      switch (screen) {
+        case "fiche": return <AnimalSheet key={id} animal={animal} />;
+        case "repere": return <Explain key={id} animal={animal} />;
+        case "renoncer": return <Decline key={id} animal={animal} />;
+        case "demande": return <Request key={id} animal={animal} />;
+        case "parrainer":
+          if (part === "paiement") return <Payment key={id} animal={animal} planId={extra} />;
+          if (part === "merci") return <Thanks key={id} animal={animal} planId={extra} />;
+          return <Sponsor key={id} animal={animal} />;
+      }
+    }
+    if (!loaded) return <Message title="Chargement…" />;
+    return <Message title="Cette page n’existe pas"><p className="lead">L’animal a peut-être trouvé sa famille.</p><a href="#/rencontres" className="btn btn-main">Voir les rencontres</a></Message>;
   }
 
-  if (role === "adopter") return <AdoptantView />;
-  if (role === "shelter") return <RefugeView />;
+  // Une personne connectée n'a plus rien à faire sur les écrans de connexion.
+  useEffect(() => {
+    if (user && (screen === "connexion" || screen === "inscription")) go(user.role === "shelter" ? "refuge" : "rencontres");
+  }, [user, screen]);
 
   return (
-    <main className="entry-shell">
-      <section className="entry-brand"><PawMark size={48} /><div><span>Pet&apos;Match</span><small>Trouver la bonne famille, pas juste une famille.</small></div></section>
-      <section className="entry-content">
-        <p className="eyebrow">Votre aventure commence ici</p>
-        <h1>Qui êtes-vous ?</h1>
-        <p className="entry-intro">Choisissez votre espace pour découvrir une adoption fondée sur la compatibilité.</p>
-        <div className="entry-options">
-          <button className="entry-card adopter-entry" onClick={() => setRole("adopter")}><span className="entry-icon"><Icon name="heart" size={28} /></span><div><strong>Je suis adoptant</strong><p>Présentez-moi votre mode de vie et trouvez des animaux compatibles.</p></div><b>›</b></button>
-          <button className="entry-card shelter-entry" onClick={() => setRole("shelter")}><span className="entry-icon"><Icon name="grid" size={28} /></span><div><strong>Je suis un refuge</strong><p>Gérez vos fiches, vos candidatures et les suivis post-adoption.</p></div><b>›</b></button>
-        </div>
-        <button className="install-app-button" onClick={installApplication} disabled={!installPrompt}>
-          {installPrompt ? "Télécharger l’application" : "Application installable sur cet appareil"}
-        </button>
-      </section>
-    </main>
+    <SessionContext value={{ user, refresh, logout }}>
+      <a
+        className="skip-link" href="#main-content"
+        onClick={(event) => {
+          event.preventDefault(); // le hash de l'URL sert à la navigation entre écrans
+          const main = document.getElementById("main-content");
+          main?.focus();
+          main?.scrollIntoView();
+        }}
+      >
+        Aller au contenu principal
+      </a>
+      {render()}
+      {assistantScreens.includes(screen) && !locked && <Assistant key={user?.id ?? "visiteur"} raised={Boolean(screen)} />}
+    </SessionContext>
   );
 }
