@@ -42,8 +42,8 @@ function describe(animal: Animal) {
     reperes: animal.gauges.map((item) => `${item.label} : ${item.text}`).join(", ") || undefined,
     cohabitation: animal.living.map((item) => `${item.label} : ${item.value}`).join(", ") || undefined,
     infos: animal.facts.map((item) => `${item.label} : ${item.value}`).join(", ") || undefined,
-    sortiesMinutesParJour: animal.outing,
-    refuseParLeRefuge: [animal.refuses?.cats && "foyer avec chat", animal.refuses?.childrenUnder8 && "enfants de moins de 8 ans"].filter(Boolean).join(", ") || undefined,
+    sortiesMinutesParJour: animal.needs.outing,
+    refuseParLeRefuge: [animal.needs.noCats && "foyer avec chat", animal.needs.noChildrenUnder8 && "enfants de moins de 8 ans"].filter(Boolean).join(", ") || undefined,
     attenteAuRefuge: animal.story?.since || undefined,
     histoire: animal.story?.text.length ? short(animal.story.text.join(" "), 350) : undefined,
   };

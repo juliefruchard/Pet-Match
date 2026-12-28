@@ -294,7 +294,7 @@ function Review() {
           </section>
         ))}
         {answers.steps.includes(2) && answers.outing < 90 && <Callout tone="beurre" title="Un point à discuter"><p>Les chiens très sportifs demanderont plus que {duration(answers.outing)} par jour. Ils restent visibles, marqués « à discuter ».</p></Callout>}
-        <Callout tone="ciel" icon="lock" title="Confidentialité"><p>Le refuge ne voit jamais votre budget exact : ce montant n’est pas joint à vos demandes.</p></Callout>
+        <Callout tone="ciel" icon="lock" title="Confidentialité"><p>Le refuge ne voit jamais votre budget exact : il sert seulement à calculer votre repère de compatibilité, et n’est pas enregistré avec vos demandes.</p></Callout>
       </div>
     </>
   );

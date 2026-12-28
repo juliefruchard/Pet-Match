@@ -97,6 +97,11 @@ export class DatabaseService implements OnModuleDestroy, OnModuleInit {
         ADD COLUMN IF NOT EXISTS arrived_on DATE;
     `);
 
+    // Besoins renseignés par le refuge, à la base du score de compatibilité.
+    await this.pool.query(`
+      ALTER TABLE animals ADD COLUMN IF NOT EXISTS needs JSONB;
+    `);
+
     await this.pool.query(`
       CREATE TABLE IF NOT EXISTS application_dossiers (
         id TEXT PRIMARY KEY,

@@ -248,31 +248,22 @@ export class AppService {
 
   async createApplication(
     adopterId: string,
-    input: { animalId: string; message?: string; compatibilityScore?: number },
+    input: { animalId: string; message?: string },
   ) {
     const animalId = requiredText(input.animalId, 100, 'Animal');
     const message = optionalText(input.message, 2000, 'Message');
-    const score = Number.isFinite(input.compatibilityScore)
-      ? Math.round(Math.min(Math.max(input.compatibilityScore as number, 0), 100))
-      : null;
     const animal = await this.database.pool.query(
       `SELECT id,shelter_id FROM animals WHERE id=$1`,
       [animalId],
     );
     if (animal.rowCount !== 1) throw new NotFoundException('Animal introuvable');
     const id = randomUUID();
+    // Aucun score accepté du navigateur : il est calculé par les routes Next.js.
     await this.database.pool.query(
       `INSERT INTO application_dossiers
-       (id,adopter_id,animal_id,shelter_id,status,compatibility_score,message)
-       VALUES ($1,$2,$3,$4,'received',$5,$6)`,
-      [
-        id,
-        adopterId,
-        animalId,
-        animal.rows[0].shelter_id,
-        score,
-        message,
-      ],
+       (id,adopter_id,animal_id,shelter_id,status,message)
+       VALUES ($1,$2,$3,$4,'received',$5)`,
+      [id, adopterId, animalId, animal.rows[0].shelter_id, message],
     );
     const { internal_note: _internalNote, ...application } = await this.getApplicationById(id);
     return application;
@@ -280,7 +271,7 @@ export class AppService {
 
   async createApplicationFromToken(
     token: string | undefined,
-    input: { animalId: string; message?: string; compatibilityScore?: number },
+    input: { animalId: string; message?: string },
   ) {
     const user = await this.getSession(token);
     if (!user) throw new UnauthorizedException('Authentification requise');

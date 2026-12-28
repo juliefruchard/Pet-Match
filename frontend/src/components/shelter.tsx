@@ -2,6 +2,7 @@
 
 import { type FormEvent, type ReactNode, useEffect, useState } from "react";
 import { Avatar } from "./adopter";
+import { DISCUSS_BELOW, NEED_LIMITS, type Needs, readNeeds } from "@/lib/compatibility";
 import { sendJson } from "./api";
 import { duration, type Tone } from "./data";
 import { Back, Bar, Callout, ErrorText, Example, Heading, Icon, IconTile, Illustration, Logo, Modal, Pill, Pills, Row, Slider, Status, statusLabels, TextArea, useSession } from "./ui";
@@ -87,7 +88,7 @@ const candidates = [
 ];
 const refusal = "Bonjour, merci pour votre demande. Aujourd’hui, le rythme de votre foyer ne correspond pas assez aux besoins d’Oslo. Ce n’est pas un jugement : d’autres animaux pourraient très bien vous convenir, et nous serions heureux d’en parler.";
 
-type Received = { id: string; animal_name: string; adopter_name: string; adopter_email: string; status: string; message: string | null; created_at: string };
+type Received = { id: string; animal_name: string; adopter_name: string; adopter_email: string; status: string; compatibility_score: number | null; message: string | null; created_at: string };
 
 /** Demandes réellement envoyées par les adoptants aux animaux de ce refuge. */
 function ReceivedRequests() {
@@ -115,7 +116,7 @@ function ReceivedRequests() {
         {items.map((item) => (
           <li key={item.id} className="flex flex-col gap-3 py-4 lg:flex-row lg:items-start">
             <div className="min-w-0 flex-1">
-              <p className="font-bold">{item.adopter_name} pour {item.animal_name}</p>
+              <p className="flex flex-wrap items-center gap-2 font-bold">{item.adopter_name} pour {item.animal_name}{item.compatibility_score !== null && <Pill tone={item.compatibility_score < DISCUSS_BELOW ? "beurre" : "sauge"}>{`Repère : ${item.compatibility_score} %`}</Pill>}</p>
               <p className="hint break-words">{new Date(item.created_at).toLocaleDateString("fr-FR")} · <a className="link !text-[0.8125rem] underline" href={`mailto:${item.adopter_email}`}>{item.adopter_email}</a></p>
               {item.message && <details className="mt-2 text-sm"><summary className="cursor-pointer font-semibold">Lire sa demande</summary><p className="mt-2 break-words whitespace-pre-line">{item.message}</p></details>}
             </div>
@@ -168,7 +169,7 @@ function Candidates() {
   );
 }
 
-type ShelterAnimal = { id: string; name: string; species: string; age_text: string | null; story: string | null; arrival_reason: string | null; arrived_on: string | null };
+type ShelterAnimal = { id: string; name: string; species: string; age_text: string | null; story: string | null; arrival_reason: string | null; arrived_on: string | null; needs: unknown };
 const reasons = ["Abandon", "Trouvé errant", "Sorti de fourrière", "Décès ou hospitalisation du propriétaire", "Déménagement", "Allergie dans la famille", "Saisie ou maltraitance", "Né au refuge"];
 
 /** Le refuge raconte l'histoire de ses vrais animaux, enregistrée en base. */
@@ -257,6 +258,101 @@ function AnimalStories() {
   );
 }
 
+type NeedsDraft = Record<keyof Needs, string>;
+const numberNeeds = [
+  { key: "outing", label: "Sorties par jour, en minutes" },
+  { key: "alone", label: "Solitude tolérée, en heures" },
+  { key: "cost", label: "Coût mensuel estimé, en euros" },
+] as const;
+const choiceNeeds = [
+  { key: "outdoor", label: "Un extérieur clos", yes: "Indispensable", no: "Pas nécessaire" },
+  { key: "experienced", label: "Une personne expérimentée", yes: "Indispensable", no: "Pas nécessaire" },
+  { key: "noCats", label: "Vivre avec un chat", yes: "Éliminatoire", no: "Accepté" },
+  { key: "noChildrenUnder8", label: "Vivre avec un enfant de moins de 8 ans", yes: "Éliminatoire", no: "Accepté" },
+] as const;
+
+function toDraft(value: unknown): NeedsDraft {
+  const needs = readNeeds(value);
+  const text = (key: keyof Needs) => (needs[key] === undefined ? "" : String(needs[key]));
+  return { outing: text("outing"), alone: text("alone"), cost: text("cost"), outdoor: text("outdoor"), experienced: text("experienced"), noCats: text("noCats"), noChildrenUnder8: text("noChildrenUnder8") };
+}
+
+/** Besoins réels d'un animal, enregistrés en base : le score des adoptants en est calculé. */
+function AnimalNeeds() {
+  const [animals, setAnimals] = useState<ShelterAnimal[]>([]);
+  const [id, setId] = useState("");
+  const [draft, setDraft] = useState<NeedsDraft>(() => toDraft(null));
+  const [status, setStatus] = useState("");
+  const [error, setError] = useState("");
+  const [pending, setPending] = useState(false);
+
+  function choose(list: ShelterAnimal[], next: string) {
+    setId(next);
+    setDraft(toDraft(list.find((item) => item.id === next)?.needs));
+    setStatus("");
+    setError("");
+  }
+  useEffect(() => {
+    // Une erreur de chargement est déjà signalée par la section des histoires.
+    fetch("/api/shelter/animals")
+      .then((response) => (response.ok ? response.json() : []))
+      .then((list: ShelterAnimal[]) => { setAnimals(list); if (list[0]) choose(list, list[0].id); })
+      .catch(() => undefined);
+  }, []);
+
+  async function save(event: FormEvent) {
+    event.preventDefault();
+    setError("");
+    setStatus("");
+    setPending(true);
+    const needs = Object.fromEntries([
+      ...numberNeeds.map(({ key }) => [key, draft[key] === "" ? null : Number(draft[key])]),
+      ...choiceNeeds.map(({ key }) => [key, draft[key] === "" ? null : draft[key] === "true"]),
+    ]);
+    const result = await sendJson(`/api/animals/${encodeURIComponent(id)}/needs`, needs, "PATCH");
+    setPending(false);
+    if (result.error) return setError(result.error);
+    setAnimals((list) => list.map((item) => (item.id === id ? { ...item, needs } : item)));
+    setStatus("Besoins enregistrés : ils servent au calcul de compatibilité des prochaines demandes.");
+  }
+
+  if (!animals.length) return null;
+  return (
+    <section className="card flex flex-col gap-5" aria-labelledby="besoins">
+      <div>
+        <h2 id="besoins" className="text-xl">Préciser les besoins de vos animaux</h2>
+        <p className="hint mt-1">Le repère de compatibilité est calculé à partir de ces réponses. Laissez vide ce que vous ne savez pas : le critère sort du calcul.</p>
+      </div>
+      <form className="flex flex-col gap-5" onSubmit={save}>
+        <label className="font-semibold">Animal
+          <select className="field mt-2 font-normal" value={id} onChange={(event) => choose(animals, event.target.value)}>
+            {animals.map((item) => <option key={item.id} value={item.id}>{item.name} · {item.species}</option>)}
+          </select>
+        </label>
+        <div className="grid items-end gap-5 sm:grid-cols-3">
+          {numberNeeds.map(({ key, label }) => (
+            <label key={key} className="font-semibold">{label}
+              <input type="number" min={NEED_LIMITS[key][0]} max={NEED_LIMITS[key][1]} placeholder="Non précisé" className="field mt-2 font-normal" value={draft[key]} onChange={(event) => setDraft({ ...draft, [key]: event.target.value })} />
+            </label>
+          ))}
+        </div>
+        <div className="grid items-end gap-5 sm:grid-cols-2">
+          {choiceNeeds.map(({ key, label, yes, no }) => (
+            <label key={key} className="font-semibold">{label}
+              <select className="field mt-2 font-normal" value={draft[key]} onChange={(event) => setDraft({ ...draft, [key]: event.target.value })}>
+                <option value="">Non précisé</option><option value="false">{no}</option><option value="true">{yes}</option>
+              </select>
+            </label>
+          ))}
+        </div>
+        <ErrorText>{error}</ErrorText>
+        <Status>{status}</Status>
+        <div><button type="submit" className="btn btn-main" disabled={pending || !id}>{pending ? "Enregistrement…" : "Enregistrer ses besoins"}</button></div>
+      </form>
+    </section>
+  );
+}
+
 const energies = ["Très calme", "Calme", "Moyenne", "Élevée", "Très élevée"];
 
 function AnimalForm() {
@@ -313,7 +409,7 @@ export function Shelter({ section = "" }: { section?: string }) {
   const list = lists[section];
   let content: ReactNode;
   if (section === "candidatures") content = <Candidates />;
-  else if (section === "animaux") content = <><AnimalForm /><AnimalStories /></>;
+  else if (section === "animaux") content = <><AnimalForm /><AnimalStories /><AnimalNeeds /></>;
   else if (section === "parametres") content = <><Heading title="Paramètres" /><Settings /></>;
   else if (section === "plus") content = <><Heading title="Plus" /><div className="card">{sections.slice(4).map((item) => <Row key={item.id} icon={item.icon} tone="myrtille" title={item.label} href={path(item.id)} />)}</div></>;
   else if (list) content = <><span className="lg:hidden">{section !== "agenda" && <Back href="#/refuge/plus">Plus</Back>}</span><Heading title={shelterTitle(section)}>{list.text}</Heading><Example /><ul className="card divide-y divide-trait !py-2">{list.rows.map(([icon, title, detail, tone, label]) => <li key={title} className="flex flex-wrap items-center gap-2 py-2"><span className="flex-1"><Row icon={icon} tone={tone} title={title} detail={detail} /></span><Pill tone={tone}>{label}</Pill></li>)}</ul></>;

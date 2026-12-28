@@ -12,14 +12,24 @@ describe('Sécurité de l’API', () => {
   let app: NestExpressApplication;
   let sessionUser: Row | null;
   let queries: string[];
+  let parameters: unknown[];
 
   beforeEach(async () => {
     sessionUser = null;
     queries = [];
-    // Base simulée : seule la session renvoie une ligne.
-    const query = async (sql: string) => {
+    parameters = [];
+    // Base simulée : seuls la session, l’animal et le dossier créé renvoient une ligne.
+    const query = async (sql: string, values: unknown[] = []) => {
       queries.push(sql);
-      const rows = sql.includes('FROM sessions') && sessionUser ? [sessionUser] : [];
+      parameters.push(...values);
+      const rows =
+        sql.includes('FROM sessions') && sessionUser
+          ? [sessionUser]
+          : sql.startsWith('SELECT id,shelter_id FROM animals')
+            ? [{ id: 'a1', shelter_id: 's1' }]
+            : sql.includes('WHERE d.id=$1')
+              ? [{ id: 'd1' }]
+              : [];
       return { rows, rowCount: rows.length };
     };
     const module = await Test.createTestingModule({
@@ -82,6 +92,19 @@ describe('Sécurité de l’API', () => {
       .set('Cookie', cookie)
       .send({ status: 'validated' })
       .expect(403);
+  });
+
+  it('ignore un score de compatibilité envoyé par le navigateur', async () => {
+    sessionUser = { id: 'u2', role: 'adopter', shelter_id: null };
+    await request(app.getHttpServer())
+      .post('/api/applications')
+      .set('Cookie', cookie)
+      .send({ animalId: 'a1', compatibilityScore: 97 })
+      .expect(201);
+    const insert = queries.find((sql) => sql.includes('INSERT INTO application_dossiers'));
+    expect(insert).toBeDefined();
+    expect(insert).not.toContain('compatibility_score');
+    expect(parameters).not.toContain(97);
   });
 
   it('limite les tentatives de connexion', async () => {

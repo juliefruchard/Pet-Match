@@ -3,10 +3,10 @@ import { HttpError, text } from "./http";
 export const STORY_MAX = 3000;
 export const REASON_MAX = 120;
 
-/** Colonnes de l'histoire absentes : la base n'a pas encore été mise à jour. */
+/** Colonnes de l'histoire ou des besoins absentes : la base n'a pas encore été mise à jour. */
 export function storyColumnsMissing(error: unknown): never {
   if ((error as { code?: string }).code === "42703") {
-    throw new HttpError(503, "La base de données doit être mise à jour pour enregistrer les histoires.");
+    throw new HttpError(503, "La base de données doit être mise à jour pour enregistrer ces informations.");
   }
   throw error;
 }

@@ -54,6 +54,8 @@ model Animal {
   story         String?
   arrivalReason String?
   arrivedOn     DateTime? @db.Date
+  /// Besoins renseignés par le refuge, à la base du score de compatibilité.
+  needs         Json?
   shelterId    String?
   shelter      Shelter? @relation(fields: [shelterId], references: [id])
   createdAt    DateTime @default(now())

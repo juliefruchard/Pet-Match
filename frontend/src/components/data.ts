@@ -1,3 +1,4 @@
+import { compatibility, isBlocked, type Needs, readNeeds } from "@/lib/compatibility";
 import type { Answers } from "./store";
 
 export type Tone = "myrtille" | "sauge" | "peche" | "beurre" | "ciel" | "rose" | "gris";
@@ -16,7 +17,6 @@ export type Animal = {
   distance?: number;
   /** Mois d'attente, si le refuge les signale. */
   waiting?: number;
-  score?: number;
   energy?: number;
   alone?: number;
   tags: Tag[];
@@ -25,10 +25,8 @@ export type Animal = {
   facts: Array<{ icon: string; tone: Tone; value: string; label: string }>;
   gauges: Gauge[];
   living: Array<{ icon: string; label: string; value: string; tone: Tone }>;
-  /** Besoin de sortie en minutes par jour. */
-  outing?: number;
-  /** Critères éliminatoires fixés par le refuge. */
-  refuses?: { cats?: boolean; childrenUnder8?: boolean };
+  /** Besoins fixés par le refuge : le score en est toujours calculé, jamais saisi. */
+  needs: Needs;
   sponsorText?: string;
   /** Son passé, raconté à la première personne par le refuge. */
   story?: { text: string[]; since: string; why: string };
@@ -38,8 +36,9 @@ export const demoAnimals: Animal[] = [
   {
     id: "oslo", name: "Oslo", age: "4 ans", kind: "Chien", place: "Chien · Bron · 12 km", distance: 12,
     description: "Chien mâle · border collie", shelter: "Les Pattes ouvertes, Bron",
-    score: 89, energy: 5, alone: 2, outing: 90, refuses: { cats: true, childrenUnder8: true },
-    tags: [{ label: "Rythme à discuter", tone: "beurre" }],
+    energy: 5, alone: 2,
+    needs: { outing: 90, alone: 4, cost: 60, outdoor: false, experienced: false, noCats: true, noChildrenUnder8: true },
+    tags: [],
     traits: [{ label: "Très énergique", tone: "peche", icon: "zap" }, { label: "Câlin", tone: "myrtille", icon: "heart" }],
     quote: "J’adore explorer et apprendre avec quelqu’un de patient. Les changements brusques m’inquiètent un peu.",
     facts: [
@@ -74,7 +73,8 @@ export const demoAnimals: Animal[] = [
   },
   {
     id: "biscotte", name: "Biscotte", age: "7 ans", kind: "Chien", place: "Chienne · Lille · 8 km", distance: 8, waiting: 14,
-    description: "Chienne", shelter: "Refuge partenaire, Lille", score: 94, energy: 2, alone: 3,
+    description: "Chienne", shelter: "Refuge partenaire, Lille", energy: 2, alone: 3,
+    needs: { outing: 45, alone: 5, cost: 60, outdoor: false, experienced: false, noCats: false, noChildrenUnder8: false },
     tags: [],
     traits: [{ label: "Calme", tone: "ciel", icon: "moon" }, { label: "Attend depuis 14 mois", tone: "peche", icon: "clock" }],
     facts: [], living: [],
@@ -93,7 +93,8 @@ export const demoAnimals: Animal[] = [
   },
   {
     id: "moka", name: "Moka", age: "7 ans", kind: "Chat", place: "Chat · Lyon 3e · 4 km", distance: 4,
-    description: "Chat", shelter: "Les Moustaches Solidaires, Lyon 3e", score: 96, energy: 2, alone: 5,
+    description: "Chat", shelter: "Les Moustaches Solidaires, Lyon 3e", energy: 2, alone: 5,
+    needs: { alone: 10, cost: 40, outdoor: false, experienced: false, noCats: false, noChildrenUnder8: false },
     tags: [],
     traits: [{ label: "Calme", tone: "ciel", icon: "moon" }, { label: "Seul OK", tone: "sauge", icon: "clock" }],
     facts: [], living: [],
@@ -112,7 +113,8 @@ export const demoAnimals: Animal[] = [
   },
   {
     id: "pistache", name: "Pistache et Noisette", age: "", kind: "Lapin", place: "Lapins en binôme · Villeurbanne",
-    description: "Lapins en binôme", shelter: "Refuge partenaire, Villeurbanne", score: 91, energy: 3, alone: 4,
+    description: "Lapins en binôme", shelter: "Refuge partenaire, Villeurbanne", energy: 3, alone: 4,
+    needs: { alone: 8, cost: 35, outdoor: false, experienced: false, noCats: false, noChildrenUnder8: false },
     tags: [{ label: "Binôme", tone: "myrtille" }],
     traits: [{ label: "Binôme", tone: "myrtille", icon: "users" }, { label: "Doux", tone: "sauge", icon: "heart" }],
     facts: [], living: [],
@@ -131,8 +133,9 @@ export const demoAnimals: Animal[] = [
   },
   {
     id: "nala", name: "Nala", age: "2 ans", kind: "Chat", place: "Chatte · Bron · 12 km", distance: 12,
-    description: "Chatte", shelter: "Les Pattes ouvertes, Bron", score: 84, energy: 4, alone: 3,
-    tags: [{ label: "Expérience", tone: "beurre" }],
+    description: "Chatte", shelter: "Les Pattes ouvertes, Bron", energy: 4, alone: 3,
+    needs: { alone: 5, cost: 40, outdoor: false, experienced: true, noCats: false, noChildrenUnder8: false },
+    tags: [],
     traits: [{ label: "Traitement léger", tone: "beurre", icon: "info" }],
     facts: [], living: [],
     gauges: [
@@ -150,7 +153,8 @@ export const demoAnimals: Animal[] = [
   },
   {
     id: "kalou", name: "Kalou", age: "3 ans", kind: "Chien", place: "Chien · Guadeloupe",
-    description: "Chien", shelter: "Ti Chien Solidarité, Guadeloupe", score: 86, energy: 3, alone: 3,
+    description: "Chien", shelter: "Ti Chien Solidarité, Guadeloupe", energy: 3, alone: 3,
+    needs: { outing: 60, alone: 5, cost: 60, outdoor: false, experienced: false, noCats: false, noChildrenUnder8: false },
     tags: [{ label: "À distance", tone: "ciel" }],
     traits: [
       { label: "Joueur", tone: "peche", icon: "zap" },
@@ -218,6 +222,7 @@ export function fromApi(row: Record<string, unknown>): Animal {
     shelter: [text("shelter_name") || "Refuge partenaire", city].filter(Boolean).join(", "),
     quote: text("description") || undefined,
     story: storyFrom(row),
+    needs: readNeeds(row.needs),
     tags: [], traits: [], facts: [], gauges: [], living: [],
   };
 }
@@ -236,9 +241,7 @@ export const duration = (minutes: number) => {
 
 /** Seuls les critères éliminatoires du refuge masquent un animal. */
 export function isAllowed(animal: Animal, answers: Answers) {
-  if (animal.refuses?.cats && answers.pets.includes("Chat")) return false;
-  if (animal.refuses?.childrenUnder8 && answers.kidsAge.some((age) => age === "Moins de 3 ans" || age === "3 à 7 ans")) return false;
-  return true;
+  return !isBlocked(animal.needs, answers);
 }
 
 function isWanted(animal: Animal, answers: Answers) {
@@ -251,6 +254,8 @@ function isWanted(animal: Animal, answers: Answers) {
 
 /** Les envies ordonnent les rencontres, elles n'excluent personne. */
 export function rank(animals: Animal[], answers: Answers, sort = "Compatibilité") {
+  // Sans score calculable, l'animal reste visible, après les autres.
+  const score = (animal: Animal) => compatibility(animal.needs, answers).score ?? -1;
   const wished = (animal: Animal) => Number(isWanted(animal, answers)) + Number(answers.longWait && Boolean(animal.waiting));
   return animals
     .filter((animal) => isAllowed(animal, answers))
@@ -258,7 +263,7 @@ export function rank(animals: Animal[], answers: Answers, sort = "Compatibilité
     .sort((a, b) => {
       if (sort === "Distance") return (a.animal.distance ?? 1e6) - (b.animal.distance ?? 1e6) || a.index - b.index;
       if (sort === "Attente") return (b.animal.waiting ?? 0) - (a.animal.waiting ?? 0) || a.index - b.index;
-      if (sort === "Compatibilité") return (b.animal.score ?? 0) - (a.animal.score ?? 0) || a.index - b.index;
+      if (sort === "Compatibilité") return score(b.animal) - score(a.animal) || a.index - b.index;
       return wished(b.animal) - wished(a.animal) || a.index - b.index;
     })
     .map(({ animal }) => animal);

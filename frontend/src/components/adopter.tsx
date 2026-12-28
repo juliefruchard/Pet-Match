@@ -2,10 +2,11 @@
 
 import { motion, useReducedMotion } from "framer-motion";
 import { type FormEvent, type KeyboardEvent, type ReactNode, useEffect, useState } from "react";
+import { type Compatibility, compatibility, type CriterionId, DISCUSS_BELOW, mainGap, toProfile } from "@/lib/compatibility";
 import { sendJson } from "./api";
 import { type Animal, de, duration, isDemo, rank, title, type Tone } from "./data";
 import { summaryForShelter } from "./questionnaire";
-import { activityStore, answersStore, go, prefsStore, useStore } from "./store";
+import { activityStore, type Answers, answersStore, go, prefsStore, useStore } from "./store";
 import {
   AnimalCard, Back, Bar, Callout, Chips, ErrorText, Example, Gauge, Heading, Icon, IconTile, Illustration, Level, Logo, Modal, Pill, Pills,
   RadioCards, Row, same, Segmented, Status, statusLabels, Switch, TextArea, useSession,
@@ -73,14 +74,47 @@ function FavoriteButton({ animal }: { animal: Animal }) {
 /** Écart entre le besoin de sortie de l'animal et le quotidien déclaré. */
 function useGap(animal: Animal) {
   const answers = useStore(answersStore);
-  if (!animal.outing) return null;
+  const { outing } = animal.needs;
+  if (!outing) return null;
   return {
     you: answers.steps.includes(2) ? `${duration(answers.outing)} par jour` : "à renseigner",
-    need: `environ ${duration(animal.outing)}`,
+    need: `environ ${duration(outing)}`,
     known: answers.steps.includes(2),
-    short: !answers.steps.includes(2) || answers.outing < animal.outing,
+    short: !answers.steps.includes(2) || answers.outing < outing,
   };
 }
+
+const criterionLook: Record<CriterionId, { icon: string; gap: string; ideas: string[] }> = {
+  outing: { icon: "zap", gap: "Le temps de sortie", ideas: ["Un promeneur certains jours de la semaine", "Une garderie canine de temps en temps", "Des horaires réorganisés"] },
+  alone: { icon: "clock", gap: "Les absences", ideas: ["Un proche ou un pet-sitter qui passe en journée", "Du télétravail certains jours", "Un apprentissage progressif de la solitude"] },
+  living: { icon: "users", gap: "La cohabitation", ideas: ["Une première rencontre avec tout le foyer", "Une présentation progressive, avec le refuge"] },
+  space: { icon: "home", gap: "L’accès à l’extérieur", ideas: ["Un extérieur sécurisé à proximité", "Des sorties plus longues, à prévoir avec le refuge"] },
+  budget: { icon: "wallet", gap: "Le budget mensuel", ideas: ["Une mutuelle animale pour les imprévus", "Une estimation précise des frais avec le refuge"] },
+  experience: { icon: "book", gap: "L’expérience", ideas: ["Quelques séances avec un éducateur", "Un accompagnement du refuge les premières semaines"] },
+};
+
+/** « Vous » et « besoin de l'animal », en mots, pour un critère. */
+function describeCriterion(id: CriterionId, { needs }: Animal, answers: Answers): { you: string; need: string } {
+  const has = (step: number, text: string) => (answers.steps.includes(step) && text ? text : "À renseigner");
+  const known = (value: string | undefined) => value ?? "Non précisé";
+  const refused = [needs.noCats && "sans chat", needs.noChildrenUnder8 && "enfants dès 8 ans"].filter(Boolean).join(", ");
+  switch (id) {
+    case "outing": return { you: has(2, `${duration(answers.outing)} par jour`), need: known(needs.outing === undefined ? undefined : `Environ ${duration(needs.outing)} par jour`) };
+    case "alone": return { you: has(2, `${answers.absence} h d’absence`), need: known(needs.alone === undefined ? undefined : `Seul ${needs.alone} h au plus`) };
+    case "living": return {
+      you: has(3, `${answers.adults} adulte${answers.adults > 1 ? "s" : ""}, ${answers.kids ? `${answers.kids} enfant${answers.kids > 1 ? "s" : ""}` : "sans enfant"}`),
+      need: refused ? `Foyer ${refused}` : known(needs.noCats === undefined || needs.noChildrenUnder8 === undefined ? undefined : "Chats et enfants acceptés"),
+    };
+    case "space": return { you: has(1, answers.outside.join(", ") || answers.housing), need: known(needs.outdoor === undefined ? undefined : needs.outdoor ? "Un extérieur clos" : "Appartement possible") };
+    case "budget": return { you: has(5, `${answers.budget} € par mois`), need: known(needs.cost === undefined ? undefined : `Environ ${needs.cost} € par mois`) };
+    case "experience": return { you: has(4, answers.experience), need: known(needs.experienced === undefined ? undefined : needs.experienced ? "Une personne expérimentée" : "Débutant accepté") };
+  }
+}
+
+const verdict = (value: number | null): { tone: Tone; label: string } =>
+  value === null ? { tone: "gris", label: "À préciser" } : value < DISCUSS_BELOW ? { tone: "beurre", label: "À discuter" } : { tone: "sauge", label: "Ça colle" };
+
+const confidence = ({ known, criteria }: Compatibility) => `établi sur ${known} critère${known > 1 ? "s" : ""} sur ${criteria.length}`;
 
 /* ---------------------------------------------------------------- Rencontres */
 
@@ -223,9 +257,12 @@ function Character({ animal, heading = "Son caractère", as: Title = "h3" }: { a
 }
 
 function ScorePills({ animal }: { animal: Animal }) {
+  const result = compatibility(animal.needs, useStore(answersStore));
+  const gap = mainGap(result);
   return (
     <span className="flex flex-wrap gap-1.5">
-      {animal.score ? <Pill tone="sauge">{animal.score} %</Pill> : <Pill tone="gris">Repère à venir</Pill>}
+      {result.score !== null ? <Pill tone={result.score < DISCUSS_BELOW ? "beurre" : "sauge"}>{result.score} %</Pill> : <Pill tone="gris">Repère à venir</Pill>}
+      {result.score !== null && gap && <Pill tone="beurre">{gap.label} à discuter</Pill>}
       {animal.tags.map((tag) => <Pill key={tag.label} tone={tag.tone}>{tag.label}</Pill>)}
     </span>
   );
@@ -339,14 +376,10 @@ function Story({ animal }: { animal: Animal }) {
 }
 
 export function AnimalSheet({ animal }: { animal: Animal }) {
-  const gap = useGap(animal);
   const answers = useStore(answersStore);
   const prefs = useStore(prefsStore);
-  const compare: Array<{ label: string; ok: boolean; you: string; need: string }> = gap ? [
-    { label: "Sorties", ok: !gap.short, you: gap.you, need: `${duration(animal.outing ?? 0)} / jour` },
-    { label: "Logement", ok: true, you: answers.housing || "à renseigner", need: "Appartement possible" },
-    { label: "Foyer", ok: true, you: answers.steps.includes(3) ? `${answers.adults} adulte${answers.adults > 1 ? "s" : ""}, ${answers.kids ? `${answers.kids} enfant${answers.kids > 1 ? "s" : ""}` : "sans enfant"}` : "à renseigner", need: "Enfants dès 8 ans" },
-  ] : [];
+  const result = compatibility(animal.needs, answers);
+  const compare = Object.keys(animal.needs).length ? result.criteria.map((item) => ({ ...item, ...describeCriterion(item.id, animal, answers) })) : [];
 
   return (
     <AdopterShell tab="rencontres" sub>
@@ -369,13 +402,13 @@ export function AnimalSheet({ animal }: { animal: Animal }) {
               <ul className="flex flex-col gap-3">{animal.living.map((item) => <li key={item.label} className="flex items-center gap-3 font-medium"><IconTile icon={item.icon} tone={item.tone} size={36} /><span className="flex-1">{item.label}</span><Pill tone={item.tone}>{item.value}</Pill></li>)}</ul>
             </section>
           )}
-          {gap && (
+          {compare.length > 0 && (
             <section className="card flex flex-col gap-3">
-              <h2 className="flex flex-wrap items-baseline justify-between gap-2 text-xl">Vous et {animal.name}{animal.score && <span className="font-sans text-sm tracking-normal text-sauge">{animal.score} % · indicatif</span>}</h2>
-              {!gap.known && <p className="hint">Répondez au <a href="#/questionnaire" className="link !text-[0.8125rem] underline">questionnaire de vie</a> pour comparer avec votre quotidien.</p>}
+              <h2 className="flex flex-wrap items-baseline justify-between gap-2 text-xl">Vous et {animal.name}{result.score !== null && <span className="font-sans text-sm tracking-normal text-sauge">{result.score} % · indicatif</span>}</h2>
+              {!answers.steps.length ? <p className="hint">Répondez au <a href="#/questionnaire" className="link !text-[0.8125rem] underline">questionnaire de vie</a> pour comparer avec votre quotidien.</p> : <p className="hint">{result.blocked ? "Un critère éliminatoire du refuge n’est pas respecté : aucun pourcentage n’est donné." : result.score === null ? "Trop peu de critères sont renseignés pour donner un pourcentage." : `Repère ${confidence(result)}.`}</p>}
               {compare.map((item) => (
-                <div key={item.label} className="rounded-2xl bg-creme p-3.5">
-                  <p className="flex justify-between gap-3 font-bold">{item.label}{gap.known && <Pill tone={item.ok ? "sauge" : "beurre"}>{item.ok ? "Ça colle" : "À discuter"}</Pill>}</p>
+                <div key={item.id} className="rounded-2xl bg-creme p-3.5">
+                  <p className="flex justify-between gap-3 font-bold">{item.label}<Pill tone={verdict(item.value).tone}>{verdict(item.value).label}</Pill></p>
                   <dl className="mt-2 grid grid-cols-2 gap-3 text-sm">
                     <div><dt className="eyebrow !text-discret">Vous</dt><dd>{item.you}</dd></div>
                     <div><dt className="eyebrow !text-discret">{animal.name}</dt><dd>{item.need}</dd></div>
@@ -397,56 +430,62 @@ export function AnimalSheet({ animal }: { animal: Animal }) {
   );
 }
 
-const criteria: Array<{ label: string; detail: string; icon: string; tone: Tone; value: number }> = [
-  { label: "Énergie et rythme", detail: "Poids 3", icon: "zap", tone: "beurre", value: 55 },
-  { label: "Solitude", detail: "Poids 3", icon: "clock", tone: "beurre", value: 70 },
-  { label: "Cohabitation", detail: "Poids 3 · éliminatoire", icon: "users", tone: "sauge", value: 100 },
-  { label: "Espace", detail: "Poids 2", icon: "home", tone: "sauge", value: 100 },
-  { label: "Santé et budget", detail: "Poids 2", icon: "wallet", tone: "sauge", value: 100 },
-  { label: "Expérience", detail: "Poids 1", icon: "book", tone: "sauge", value: 80 },
-];
-
 export function Explain({ animal }: { animal: Animal }) {
-  const gap = useGap(animal);
-  if (!gap) return (
-    <AdopterShell tab="rencontres" sub>
-      <Back href={`#/fiche/${animal.id}`}>Fiche {de(animal.name)}</Back>
-      <Heading eyebrow="Comprendre le repère" title={`Pas encore de détail pour ${animal.name}`}>Le refuge n’a pas encore renseigné tous ses besoins. Vous pouvez lui poser vos questions dans votre demande.</Heading>
-      <div className="actions"><a href={`#/demande/${animal.id}`} className="btn btn-main">Demander une rencontre</a></div>
-    </AdopterShell>
-  );
+  const answers = useStore(answersStore);
+  const result = compatibility(animal.needs, answers);
+  const gap = mainGap(result);
+  if (result.score === null) {
+    const missing = answers.steps.length < 5;
+    return (
+      <AdopterShell tab="rencontres" sub>
+        <Back href={`#/fiche/${animal.id}`}>Fiche {de(animal.name)}</Back>
+        <Heading eyebrow="Comprendre le repère" title={`Pas de pourcentage pour ${animal.name}`}>
+          {result.blocked ? "Un critère éliminatoire fixé par le refuge n’est pas respecté : la présence d’un chat ou d’un enfant de moins de 8 ans. Le refuge peut vous en dire plus."
+            : missing ? "Complétez votre questionnaire de vie : le repère compare votre quotidien aux besoins de l’animal."
+              : "Le refuge n’a pas encore renseigné assez de besoins. Vous pouvez lui poser vos questions dans votre demande."}
+        </Heading>
+        <div className="actions">{missing && !result.blocked ? <a href="#/questionnaire" className="btn btn-main">Compléter mon questionnaire</a> : <a href={`#/demande/${animal.id}`} className="btn btn-main">Demander une rencontre</a>}</div>
+      </AdopterShell>
+    );
+  }
+  const main = gap && describeCriterion(gap.id, animal, answers);
   return (
     <AdopterShell tab="rencontres" sub>
       <Back href={`#/fiche/${animal.id}`}>Fiche {de(animal.name)}</Back>
-      <Heading eyebrow="Comprendre le repère" title={`Pourquoi ${animal.score} % avec ${animal.name} ?`}>On vous montre l’écart avant le chiffre. Le pourcentage est indicatif : le refuge garde la décision.</Heading>
+      <Heading eyebrow="Comprendre le repère" title={`Pourquoi ${result.score} % avec ${animal.name} ?`}>On vous montre l’écart avant le chiffre. Le pourcentage est indicatif, {confidence(result)} : le refuge garde la décision.</Heading>
       <div className="grid gap-5 lg:grid-cols-[4fr_5fr] lg:items-start lg:gap-8">
-        <section className="flex flex-col gap-3 rounded-3xl bg-beurre-doux p-5">
-          <p className="eyebrow !text-beurre">L’écart principal</p>
-          <h2 className="text-2xl text-beurre">Le temps de sortie</h2>
-          <dl className="grid grid-cols-2 gap-2.5">
-            {[["Vous", gap.you], [animal.name, `≈ ${duration(animal.outing ?? 0)} par jour`]].map(([label, value]) => <div key={label} className="rounded-xl bg-white p-3"><dt className="eyebrow !text-discret">{label}</dt><dd className="text-sm font-bold">{value}</dd></div>)}
-          </dl>
-          <h3 className="font-bold">Comment le couvrir ?</h3>
-          <ul className="flex flex-col gap-2.5 text-[0.9375rem]">
-            {["Un promeneur 2 fois par semaine (≈ 40 €/mois)", "Une garderie canine le mercredi", "3 séances avec l’éducatrice du refuge, offertes"].map((item) => <li key={item} className="flex gap-2.5"><span className="text-sauge"><Icon name="check" size={18} /></span>{item}</li>)}
-          </ul>
-        </section>
+        {gap && main ? (
+          <section className="flex flex-col gap-3 rounded-3xl bg-beurre-doux p-5">
+            <p className="eyebrow !text-beurre">L’écart principal</p>
+            <h2 className="text-2xl text-beurre">{criterionLook[gap.id].gap}</h2>
+            <dl className="grid grid-cols-2 gap-2.5">
+              {[["Vous", main.you], [animal.name, main.need]].map(([label, value]) => <div key={label} className="rounded-xl bg-white p-3"><dt className="eyebrow !text-discret">{label}</dt><dd className="text-sm font-bold">{value}</dd></div>)}
+            </dl>
+            <h3 className="font-bold">Quelques pistes</h3>
+            <ul className="flex flex-col gap-2.5 text-[0.9375rem]">
+              {criterionLook[gap.id].ideas.map((item) => <li key={item} className="flex gap-2.5"><span className="text-sauge"><Icon name="check" size={18} /></span>{item}</li>)}
+            </ul>
+          </section>
+        ) : <Callout tone="sauge" title="Aucun écart important"><p>Les besoins renseignés par le refuge correspondent à votre quotidien. La rencontre dira le reste.</p></Callout>}
         <div className="flex flex-col gap-5">
           <section className="card"><h2 className="mb-3 text-xl">Critère par critère</h2>
             <ul className="flex flex-col gap-3.5">
-              {criteria.map((item) => (
-                <li key={item.label} className="flex flex-col gap-2">
-                  <span className="flex flex-wrap items-center gap-3"><IconTile icon={item.icon} tone={item.tone} size={32} /><span className="flex-1 font-semibold leading-tight">{item.label}<span className="hint block !text-xs font-normal">{item.detail}</span></span><Pill tone={item.tone}>{item.tone === "sauge" ? "Ça colle" : "À discuter"}</Pill></span>
-                  <Bar value={item.value} tone={item.tone} />
-                </li>
-              ))}
+              {result.criteria.map((item) => {
+                const { tone, label } = verdict(item.value);
+                return (
+                  <li key={item.id} className="flex flex-col gap-2">
+                    <span className="flex flex-wrap items-center gap-3"><IconTile icon={criterionLook[item.id].icon} tone={tone} size={32} /><span className="flex-1 font-semibold leading-tight">{item.label}<span className="hint block !text-xs font-normal">Poids {item.weight}{item.id === "living" ? " · éliminatoire" : ""}{item.value !== null ? ` · ${item.value} %` : " · hors calcul"}</span></span><Pill tone={tone}>{label}</Pill></span>
+                    <Bar value={item.value ?? 0} tone={tone} />
+                  </li>
+                );
+              })}
             </ul>
           </section>
-          <Callout tone="ciel" title="Comment c’est calculé"><p>Moyenne des critères pondérée par le refuge. Un critère éliminatoire non respecté masque l’animal, avec une explication.</p></Callout>
+          <Callout tone="ciel" title="Comment c’est calculé"><p>Moyenne des critères, selon leur poids. Un critère inconnu sort du calcul. Un critère éliminatoire non respecté masque l’animal dans vos rencontres.</p></Callout>
         </div>
       </div>
       <div className="actions">
-        <a href={`#/demande/${animal.id}`} className="btn btn-main">Je peux couvrir cet écart</a>
+        <a href={`#/demande/${animal.id}`} className="btn btn-main">{gap ? "Je peux couvrir cet écart" : "Je veux le rencontrer"}</a>
         <a href={`#/renoncer/${animal.id}`} className="btn btn-text">Ce n’est pas pour moi aujourd’hui</a>
       </div>
     </AdopterShell>
@@ -506,7 +545,7 @@ export function Request({ animal }: { animal: Animal }) {
       slots.length > 0 && `Disponibilités : ${slots.join(", ")}`,
       summaryForShelter(answers),
     ].filter(Boolean).join("\n\n").slice(0, 2000);
-    const result = await sendJson("/api/applications", { animalId: animal.id, message });
+    const result = await sendJson("/api/applications", { animalId: animal.id, message, answers: toProfile(answers) });
     setPending(false);
     if (result.error) setError(result.error);
     else go("adoption");
@@ -521,7 +560,7 @@ export function Request({ animal }: { animal: Animal }) {
           <div className="flex items-center gap-3"><Illustration label={animal.name} mini /><div><p className="display text-xl">{title(animal)}</p><p className="hint">{animal.shelter}</p></div></div>
           <p className="eyebrow !text-discret">Le refuge recevra</p>
           <ul className="flex flex-col gap-3 text-[0.9375rem]">
-            {[["file", answers.done ? "Le résumé de votre questionnaire" : "Votre questionnaire, si vous le remplissez"], ...(gap?.short ? [["clock", "L’écart sur les sorties et votre solution"]] : []), ["chat", "Votre message et vos disponibilités"]].map(([icon, label]) => <li key={icon} className="flex items-center gap-3"><IconTile icon={icon} tone="sauge" size={32} />{label}</li>)}
+            {[["file", answers.done ? "Le résumé de votre questionnaire" : "Votre questionnaire, si vous le remplissez"], ...(gap?.short ? [["clock", "L’écart sur les sorties et votre solution"]] : []), ...(compatibility(animal.needs, answers).score !== null ? [["spark", "Votre repère de compatibilité, calculé par Pet’Match"]] : []), ["chat", "Votre message et vos disponibilités"]].map(([icon, label]) => <li key={icon} className="flex items-center gap-3"><IconTile icon={icon} tone="sauge" size={32} />{label}</li>)}
           </ul>
           {!answers.done && <a href="#/questionnaire" className="link">Remplir mon questionnaire d’abord</a>}
           <Callout tone="ciel" title="Réponse habituelle sous 3 jours"><p>Vous suivez l’avancement dans « Mon adoption ».</p></Callout>

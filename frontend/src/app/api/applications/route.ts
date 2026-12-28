@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { NextRequest } from "next/server";
+import { compatibility, readNeeds, readProfile } from "@/lib/compatibility";
 import { getSql, requireRole } from "@/lib/server/auth";
 import { assertSameOrigin, handle, HttpError, privateJson, readJson, text } from "@/lib/server/http";
 
@@ -45,14 +46,17 @@ export async function POST(request: NextRequest) {
     const body = await readJson(request);
     const animalId = text(body.animalId, 100, "Animal");
     const message = text(body.message, 2000, "Message");
-    const score =
-      typeof body.compatibilityScore === "number" && Number.isFinite(body.compatibilityScore)
-        ? Math.round(Math.min(Math.max(body.compatibilityScore, 0), 100))
-        : null;
+    // Un score envoyé par le navigateur serait falsifiable : seules les réponses sont lues.
+    // Elles servent au calcul et ne sont pas enregistrées.
+    const profile = readProfile(body.answers);
 
     if (!animalId) throw new HttpError(400, "Animal requis");
-    const animals = await sql`SELECT id,shelter_id FROM animals WHERE id=${animalId} LIMIT 1`;
+    const animals = await sql`
+      -- « needs » est nul si la colonne n'existe pas encore.
+      SELECT id,shelter_id,to_jsonb(a) -> 'needs' AS needs FROM animals a WHERE id=${animalId} LIMIT 1
+    `;
     if (!animals.length) throw new HttpError(404, "Animal introuvable");
+    const score = profile && compatibility(readNeeds(animals[0].needs), profile).score;
 
     const existing = await sql`
       SELECT id FROM application_dossiers

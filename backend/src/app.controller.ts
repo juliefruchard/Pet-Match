@@ -109,7 +109,7 @@ export class AppController {
   @Post('api/applications')
   createApplication(
     @Headers('cookie') cookie: string | undefined,
-    @Body() body: { animalId: string; message?: string; compatibilityScore?: number },
+    @Body() body: { animalId: string; message?: string },
   ) {
     return this.appService.createApplicationFromToken(this.readSessionCookie(cookie), body ?? {});
   }
